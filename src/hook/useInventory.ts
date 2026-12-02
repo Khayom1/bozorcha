@@ -1,45 +1,38 @@
-// src/hooks/useInventory.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { supabaseAdmin } from '@/lib/supabase/client'
+// Inventory reads and writes stay behind the authenticated server API.
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Database } from '@/lib/supabase/types'
+import { useAdminData } from './useAdminData'
 
 type Inventory = Database['public']['Tables']['inventory']['Row']
 
 export function useInventory() {
   const queryClient = useQueryClient()
-
-  const { data: inventory, isLoading } = useQuery({
-    queryKey: ['inventory'],
-    queryFn: async () => {
-      const { data, error } = await supabaseAdmin
-        .from('inventory')
-        .select('*')
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
-      return data as Inventory[]
-    },
-  })
+  const { data, isLoading } = useAdminData()
 
   const updateInventory = useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Inventory> & { id: string }) => {
-      const { data, error } = await supabaseAdmin
-        .from('inventory')
-        .update(updates)
-        .eq('id', id)
-        .select()
-        .single()
+    mutationFn: async ({
+      id,
+      ...updates
+    }: Partial<Inventory> & { id: string }) => {
+      const response = await fetch('/api/admin/inventory', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...updates }),
+      })
 
-      if (error) throw error
-      return data
+      if (!response.ok) {
+        throw new Error('Unable to update inventory')
+      }
+
+      return (await response.json()) as Inventory
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-data'] })
     },
   })
 
   return {
-    inventory,
+    inventory: data?.inventory,
     isLoading,
     updateInventory: updateInventory.mutate,
   }

@@ -1,8 +1,8 @@
 // src/components/dashboard/StatsCards.tsx
 'use client'
 
-import { useOrders } from '@/hooks/useOrders'
-import { useInventory } from '@/hooks/useInventory'
+import { useOrders } from '@/hook/useOrders'
+import { useInventory } from '@/hook/useInventory'
 import { GlassContainer } from '@/components/ui/GlassContainer'
 import { GlowingIcon } from '@/components/ui/GlowingIcon'
 import { motion } from 'framer-motion'
@@ -16,7 +16,7 @@ export function StatsCards() {
     totalRevenue: orders?.reduce((sum, order) => sum + order.total_amount, 0) ?? 0,
     totalOrders: orders?.length ?? 0,
     totalProducts: inventory?.length ?? 0,
-    lowStock: inventory?.filter(item => item.stock < 10).length ?? 0,
+    lowStock: inventory?.filter((item) => item.stock < 10).length ?? 0,
   }
 
   const cards = [

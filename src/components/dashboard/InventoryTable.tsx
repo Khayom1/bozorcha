@@ -1,8 +1,8 @@
 // src/components/dashboard/InventoryTable.tsx
 'use client'
 
-import { useInventory } from '@/hooks/useInventory'
-import { useCategories } from '@/hooks/useCategories'
+import { useInventory } from '@/hook/useInventory'
+import { useCategories } from '@/hook/useCategories'
 import { GlassContainer } from '@/components/ui/GlassContainer'
 import { GlowingIcon } from '@/components/ui/GlowingIcon'
 import { useState, useMemo } from 'react'
@@ -22,7 +22,7 @@ export function InventoryTable() {
   const filteredInventory = useMemo(() => {
     if (!inventory) return []
 
-    return inventory.filter(item => {
+    return inventory.filter((item) => {
       const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase())
       const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory
       const matchesStatus = selectedStatus === 'all' || item.status === selectedStatus
@@ -47,21 +47,19 @@ export function InventoryTable() {
 
   return (
     <GlassContainer className="overflow-hidden">
-      {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-semibold tracking-tight">Анбор</h2>
           <p className="text-sm text-white/40">Идоракунии маҳсулот ва захира</p>
         </div>
-        
+
         <div className="flex items-center gap-3">
-          <button className="glass px-4 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors">
+          <button type="button" className="glass px-4 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors">
             + Маҳсулоти нав
           </button>
         </div>
       </div>
 
-      {/* Filters */}
       <div className="flex items-center gap-4 mb-6">
         <div className="flex-1 relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" size={18} />
@@ -69,20 +67,21 @@ export function InventoryTable() {
             type="text"
             placeholder="Ҷустуҷӯи маҳсулот..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
             className="w-full glass rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/50"
           />
         </div>
 
         <div className="relative group">
-          <button className="glass px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+          <button type="button" className="glass px-4 py-2 rounded-lg text-sm flex items-center gap-2">
             <Filter size={16} />
             Категория
             <ChevronDown size={14} />
           </button>
-          
+
           <div className="absolute right-0 mt-2 w-48 glass rounded-lg p-2 hidden group-hover:block z-10">
             <button
+              type="button"
               onClick={() => setSelectedCategory('all')}
               className={`w-full text-left px-3 py-2 rounded-md text-sm ${
                 selectedCategory === 'all' ? 'bg-primary text-white' : 'hover:bg-white/5'
@@ -90,8 +89,9 @@ export function InventoryTable() {
             >
               Ҳама
             </button>
-            {categories?.map(category => (
+            {categories?.map((category) => (
               <button
+                type="button"
                 key={category}
                 onClick={() => setSelectedCategory(category)}
                 className={`w-full text-left px-3 py-2 rounded-md text-sm ${
@@ -105,15 +105,16 @@ export function InventoryTable() {
         </div>
 
         <div className="flex gap-2">
-          {(['all', 'active', 'out_of_stock', 'archived'] as Status[]).map(status => (
+          {(['all', 'active', 'out_of_stock', 'archived'] as Status[]).map((status) => (
             <button
+              type="button"
               key={status}
               onClick={() => setSelectedStatus(status)}
               className={`
                 px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-all
-                ${selectedStatus === status 
-                  ? status === 'out_of_stock' 
-                    ? 'bg-neon-red/20 text-neon-red border border-neon-red/30' 
+                ${selectedStatus === status
+                  ? status === 'out_of_stock'
+                    ? 'bg-neon-red/20 text-neon-red border border-neon-red/30'
                     : status === 'archived'
                     ? 'bg-white/10 text-white/60'
                     : 'bg-primary text-white'
@@ -123,15 +124,14 @@ export function InventoryTable() {
             >
               {status === 'active' && <Package size={14} />}
               {status === 'archived' && <Archive size={14} />}
-              {status === 'all' ? 'Ҳама' : 
-               status === 'active' ? 'Фаъол' : 
+              {status === 'all' ? 'Ҳама' :
+               status === 'active' ? 'Фаъол' :
                status === 'out_of_stock' ? 'Кам' : 'Бойгонӣ'}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
@@ -166,26 +166,26 @@ export function InventoryTable() {
                   </div>
                 </td>
                 <td className="py-3 px-4">
-                  <span className="glass px-2 py-1 rounded-md text-xs">
-                    {item.category}
-                  </span>
+                  <span className="glass px-2 py-1 rounded-md text-xs">{item.category}</span>
                 </td>
                 <td className="py-3 px-4 text-right">
                   {editingCell?.id === item.id && editingCell.field === 'price' ? (
                     <input
                       type="number"
+                      min="0"
+                      step="0.01"
                       defaultValue={item.price}
-                      onBlur={(e) => handleInlineEdit(item.id, 'price', Number(e.target.value))}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          handleInlineEdit(item.id, 'price', Number((e.target as HTMLInputElement).value))
+                      onBlur={(event) => handleInlineEdit(item.id, 'price', Number(event.target.value))}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          handleInlineEdit(item.id, 'price', Number((event.target as HTMLInputElement).value))
                         }
                       }}
                       className="w-24 text-right bg-surface border border-primary/30 rounded px-2 py-1"
                       autoFocus
                     />
                   ) : (
-                    <span 
+                    <span
                       className="cursor-pointer hover:text-primary transition-colors"
                       onDoubleClick={() => setEditingCell({ id: item.id, field: 'price' })}
                     >
@@ -197,18 +197,20 @@ export function InventoryTable() {
                   {editingCell?.id === item.id && editingCell.field === 'stock' ? (
                     <input
                       type="number"
+                      min="0"
+                      step="1"
                       defaultValue={item.stock}
-                      onBlur={(e) => handleInlineEdit(item.id, 'stock', Number(e.target.value))}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          handleInlineEdit(item.id, 'stock', Number((e.target as HTMLInputElement).value))
+                      onBlur={(event) => handleInlineEdit(item.id, 'stock', Number(event.target.value))}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          handleInlineEdit(item.id, 'stock', Number((event.target as HTMLInputElement).value))
                         }
                       }}
                       className="w-20 text-right bg-surface border border-primary/30 rounded px-2 py-1"
                       autoFocus
                     />
                   ) : (
-                    <span 
+                    <span
                       className={`
                         cursor-pointer hover:text-primary transition-colors
                         ${item.stock < 10 ? 'neon-red' : 'neon-emerald'}
@@ -226,12 +228,12 @@ export function InventoryTable() {
                     ${item.status === 'out_of_stock' ? 'text-red-400' : ''}
                     ${item.status === 'archived' ? 'text-white/40' : ''}
                   `}>
-                    {item.status === 'active' ? 'Фаъол' : 
+                    {item.status === 'active' ? 'Фаъол' :
                      item.status === 'out_of_stock' ? 'Кам' : 'Бойгонӣ'}
                   </span>
                 </td>
                 <td className="py-3 px-4">
-                  <button className="opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button type="button" className="opacity-0 group-hover:opacity-100 transition-opacity" aria-label="Edit inventory item">
                     <GlowingIcon icon={Edit2} size={16} color="#3B82F6" />
                   </button>
                 </td>
@@ -241,7 +243,6 @@ export function InventoryTable() {
         </table>
       </div>
 
-      {/* Summary */}
       <div className="mt-4 pt-4 border-t border-white/5 flex justify-between text-sm text-white/40">
         <span>Ҳамагӣ: {filteredInventory.length} маҳсулот</span>
         <span>
