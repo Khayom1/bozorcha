@@ -1,4 +1,3 @@
-// src/app/login/page.tsx
 'use client'
 
 import { useState } from 'react'
@@ -11,16 +10,37 @@ import { Lock } from 'lucide-react'
 export default function LoginPage() {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    
-    if (token === process.env.NEXT_PUBLIC_ADMIN_TOKEN) {
-      localStorage.setItem('admin_token', token)
-      router.push('/dashboard')
-    } else {
-      setError('Токени нодуруст!')
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      })
+
+      if (!response.ok) {
+        setError(
+          response.status === 503
+            ? 'Танзими дастрасӣ дар сервер омода нест.'
+            : 'Токени дастрасӣ нодуруст аст.'
+        )
+        return
+      }
+
+      setToken('')
+      router.replace('/dashboard')
+      router.refresh()
+    } catch {
+      setError('Пайвастшавӣ ба сервер муваффақ нашуд. Бори дигар кӯшиш кунед.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -45,9 +65,12 @@ export default function LoginPage() {
               <input
                 type="password"
                 value={token}
-                onChange={(e) => setToken(e.target.value)}
+                onChange={(event) => setToken(event.target.value)}
                 placeholder="Токени дастрасӣ"
                 className="w-full glass rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary/50"
+                autoComplete="current-password"
+                required
+                disabled={isSubmitting}
                 autoFocus
               />
             </div>
@@ -57,6 +80,7 @@ export default function LoginPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="text-red-400 text-sm text-center"
+                role="alert"
               >
                 {error}
               </motion.p>
@@ -64,9 +88,10 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="w-full bg-primary hover:bg-primary/80 text-white rounded-lg px-4 py-3 text-sm font-medium transition-colors"
+              disabled={isSubmitting || token.length === 0}
+              className="w-full bg-primary hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg px-4 py-3 text-sm font-medium transition-colors"
             >
-              Ворид шудан
+              {isSubmitting ? 'Санҷиш...' : 'Ворид шудан'}
             </button>
           </form>
         </GlassContainer>
