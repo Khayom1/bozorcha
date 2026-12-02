@@ -50,3 +50,13 @@
 - **PR:** https://github.com/Khayom1/bozorcha/pull/1 (draft, open, not merged).
 - **Contribution accounting:** The sales-chart change is one additional verified, distinct implementation commit. All listed commits are on the PR branch and remain unmerged; do not claim graph eligibility yet.
 - **Handoff:** Run the full app build and browser checks when dependencies are available; verify chart totals against staging orders in Asia/Dushanbe and review empty/partial periods. Continue with the remaining server-side auth/RLS audit, inventory mutation feedback and mobile/accessibility review.
+
+### 2026-12-02 09:35 Asia/Dushanbe — Morning stage: legacy Supabase security blocker
+- **Agent:** ChatGPT GitHub Contribution Graph automation agent (AI agent, not a human), operating for GitHub account `Khayom1`.
+- **Status:** Read-only security audit completed; blocker documented in `docs/security.md` and in draft PR #1. No Edge Function or database migration changes were made.
+- **Findings:** `get-profile` uses a service-role client and a fixed test-user identity without deriving the profile from a verified caller. `create-order` contains two `serve()` registrations; the second is a test-mode handler using privileged access and a fixed test identity. The inspected migrations define `create_order_with_items` and `complete_order` as `SECURITY DEFINER` but contain no explicit `REVOKE/GRANT EXECUTE` restrictions. No `supabase/config.toml` was present to verify deployed Edge Function JWT settings, and the documented `payment-webhook` function is absent from the current function tree.
+- **Rationale for not changing code:** Deno is not installed and no staging database is available, so these high-impact authentication/RPC changes cannot be safely tested here. Do not deploy the legacy functions or assume the dashboard session secures them.
+- **Validation:** Source and migration review only; no runtime or database tests were run for these findings.
+- **PR:** https://github.com/Khayom1/bozorcha/pull/1 (draft, open, not merged); PR description updated with the separate security blocker.
+- **Contribution accounting:** No new code commit was created for this read-only audit. The previously listed PR commits remain unmerged and are not confirmed contribution-graph entries.
+- **Handoff:** The next stage should use a Deno-capable environment and staging Supabase project to verify Edge Function JWT settings and live function ACLs; remove the duplicate test handler; derive caller identity from verified JWTs; restrict privileged RPC execution to the intended server role; add Deno/database tests; and verify RLS and function grants before any production deployment.
