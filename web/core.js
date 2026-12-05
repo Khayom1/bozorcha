@@ -1,0 +1,3 @@
+export function transitions(status,manager){return manager?(status==="pending"?["confirmed","cancelled"]:status==="confirmed"?["shipped","fulfilled","cancelled"]:status==="shipped"?["fulfilled"]:[]):status==="pending"?["cancelled"]:[];}
+export function groupCart(cart){const groups=new Map();for(const {product,quantity} of cart.values()){if(!groups.has(product.shop_id))groups.set(product.shop_id,[]);groups.get(product.shop_id).push({id:product.id,quantity});}return groups;}
+export function money(value){return new Intl.NumberFormat("tg",{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value))+" TJS";}

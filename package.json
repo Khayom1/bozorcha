@@ -1,34 +1,12 @@
 {
-  "name": "bozorcha-taj",
-  "version": "1.0.0",
-  "description": "Core backend for Bozorcha marketplace",
-  "main": "index.js",
+  "name": "bozorcha",
+  "version": "1.0.0-rc.1",
+  "private": true,
   "type": "module",
+  "license": "MIT",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "deploy": "bash scripts/deploy-functions.sh"
-  },
-  "dependencies": {
-    "@supabase/supabase-js": "^2.39.0"
-  },
-  "devDependencies": {},
-  "author": "",
-  "license": "MIT"
-}
-
-
-{
-  "dependencies": {
-    "@supabase/supabase-js": "^2.39.0",
-    "@tanstack/react-query": "^5.0.0",
-    "@tanstack/react-query-devtools": "^5.0.0",
-    "framer-motion": "^10.16.0",
-    "lucide-react": "^0.292.0",
-    "recharts": "^2.10.0",
-    "next": "14.0.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "tailwindcss": "^3.3.0",
-    "typescript": "^5.2.0"
+    "test": "node --test",
+    "check": "node --check web/app.js && node --check web/api.js && node --check web/core.js",
+    "start": "python3 -m http.server 8080 --directory web"
   }
 }

@@ -1,29 +1,9 @@
-# bozorcha
-Бозорча барои бозори маҳаллии Тоҷикистон
-```markdown 
-# Bozorcha Core
+# Bozorcha
 
-Маркетплейси рақамӣ барои хариду фурӯш. Лоиҳа дар асоси Supabase ва Edge Functions сохта шудааст.
+Open-source multi-vendor marketplace by VEYROST. MIT licensed.
 
-## Хусусиятҳо
-- Ҷустуҷӯи маҳсулот бо филтрҳо
-- Эҷоди фармоиш ва идоракунии анбор
-- Профили корбар
-- Вебхук барои пардохт
-- Амният дар сатҳи сатр (RLS)
-- Индексҳо барои суръат
+**1.0.0-rc.1 — release candidate; not yet production-verified.**
 
-## Технологияҳо
-- Supabase (PostgreSQL, Auth, Storage, Edge Functions)
-- GitHub
+Buyer: catalog, cart per seller, email authentication, cash-on-delivery orders, order history and pending-order cancellation. Seller: shop application, product editing, stock and order management. Administrator: shop approval/suspension and order oversight. PostgreSQL validates prices, quantities, ownership and status transitions.
 
-## Насбкунӣ
-Барои насб, дастури [deployment.md](docs/deployment.md)-ро пайравӣ кунед.
-
-## Ҳуҷҷатҳо
-- [API](docs/api.md)
-- [Архитектура](docs/architecture.md)
-- [Насбкунӣ](docs/deployment.md)
-
-## Муаллиф
-[Хайём Абдураҳмонов Tg—@PrafesrX   Insta—@a_khayom]
+Install: see [INSTALL.md](INSTALL.md). No paid license key. No payment gateway, shipping carrier integration, image upload or automated tax calculation in this candidate. No demo sales data.
