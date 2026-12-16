@@ -7,7 +7,7 @@ import {config} from '../web/config.js';
 let instance=0;
 
 // All traffic stays on the loopback interface. No external service or real data.
-async function withApi(run) {
+async function withApi(run,checkoutResponse=[200,JSON.stringify("11111111-2222-4333-8444-555555555555"),"application/json"]) {
   const calls=[];
   const server=createServer(async (req,res)=>{
     let body='';
@@ -17,6 +17,13 @@ async function withApi(run) {
       res.writeHead(307,{Location:'/unexpected'}).end();
     } else if(req.url==='/auth/v1/token?grant_type=password') {
       res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({access_token:'synthetic-token',refresh_token:'synthetic-refresh',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'synthetic-user'}}));
+    } else if(req.url==='/rest/v1/rpc/bz_checkout') {
+      const [status,payload,type]=checkoutResponse;
+      res.writeHead(status,{'Content-Type':type}).end(payload);
+    } else if(req.url==='/rest/v1/minimal') {
+      res.writeHead(201).end();
+    } else if(req.url==='/rest/v1/rpc/bz_change_status') {
+      res.writeHead(204).end();
     } else if(req.url==='/rest/v1/denied') {
       res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({message:'Denied by fixture'}));
     } else {
@@ -68,4 +75,32 @@ test('authenticated RPC retains explicit bearer, JSON body and transport policy'
 test('HTTP authorization failures still propagate',()=>withApi(async(api,calls)=>{
   await assert.rejects(api.db('denied'),/Denied by fixture/);
   assert.equal(calls.length,1);
+}));
+
+// Checkout must not be confirmed on a proxy/error page, truncated or missing
+// response, or a JSON value that is not the UUID returned by bz_checkout.
+for(const [label,response,error] of [
+  ['HTML success page',[200,'<html>Maintenance</html>','text/html'],/Invalid JSON response/],
+  ['malformed JSON',[200,'{"id":','application/json'],/Invalid JSON response/],
+  ['empty HTTP 200',[200,'','application/json'],/Invalid JSON response/],
+  ['empty HTTP 204',[204,'','application/json'],/Invalid checkout confirmation/],
+  ['JSON null',[200,'null','application/json'],/Invalid checkout confirmation/],
+  ['wrong JSON object',[200,'{"id":"not-an-order"}','application/json'],/Invalid checkout confirmation/],
+  ['invalid UUID string',[200,'"not-an-order"','application/json'],/Invalid checkout confirmation/]
+]) {
+  test(`checkout rejects ${label}`,()=>withApi(async(api,calls)=>{
+    await assert.rejects(api.rpc('bz_checkout',{p_request:'synthetic-request'}),error);
+    assert.equal(calls.length,1);
+  },response));
+}
+
+test('checkout accepts canonical UUID returned by RPC',()=>withApi(async(api,calls)=>{
+  assert.equal(await api.rpc('bz_checkout',{p_request:'synthetic-request'}),'11111111-2222-4333-8444-555555555555');
+  assert.equal(JSON.parse(calls[0].body).p_request,'synthetic-request');
+}));
+
+test('explicit minimal writes and void RPCs retain empty-response compatibility',()=>withApi(async(api,calls)=>{
+  assert.equal(await api.db('minimal',{method:'POST',body:{title:'fixture'},prefer:'return=minimal'}),'');
+  assert.equal(calls[0].headers.prefer,'return=minimal');
+  assert.equal(await api.rpc('bz_change_status',{p_status:'cancelled'}),'');
 }));
