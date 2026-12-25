@@ -50,11 +50,12 @@ export async function renderCatalog(target, { db, node, btn, money, onAdd, onCat
   const grid = node('div', undefined, 'grid');
   target.append(filters, grid);
 
+  const limit = 1000;
   let shops, products;
   try {
     [shops, products] = await Promise.all([
-      db('bz_shops?select=id,name,approved&approved=eq.true&limit=1000'),
-      db('bz_products?select=id,shop_id,title,description,category,price,stock,active&active=eq.true&order=created_at.desc&limit=1000')
+      db(`bz_shops?select=id,name,approved&approved=eq.true&limit=${limit}`),
+      db(`bz_products?select=id,shop_id,title,description,category,price,stock,active&active=eq.true&order=created_at.desc&limit=${limit}`)
     ]);
   } catch (error) {
     if (target.isConnected) status.textContent = 'Боргирӣ ноком шуд.';
@@ -63,6 +64,8 @@ export async function renderCatalog(target, { db, node, btn, money, onAdd, onCat
   // An earlier request must not update shared cart labels or a newer view.
   if (!target.isConnected) return;
   const entries = buildCatalog(shops, products);
+  const capped = [shops.length >= limit && "мағозаҳо", products.length >= limit && "маҳсулот"].filter(Boolean);
+  const limitNotice = capped.length ? ` · Рӯйхати ${capped.join(" ва ")} метавонад нопурра бошад (ҳадди ${limit} сабт).` : "";
   onCatalog(shops.filter(shop => shop.approved === true));
   const options = categoryOptions(entries);
   for (const { value, text } of options) {
@@ -75,7 +78,7 @@ export async function renderCatalog(target, { db, node, btn, money, onAdd, onCat
   function paint() {
     const visible = filterCatalog(entries, { query: search.value, category: category.value });
     grid.replaceChildren();
-    status.textContent = `Натиҷаҳо: ${visible.length} аз ${entries.length}`;
+    status.textContent = `Натиҷаҳо: ${visible.length} аз ${entries.length}${limitNotice}`;
     for (const { product: p, shop } of visible) {
       const card = node('article', undefined, 'product');
       const button = btn('Ба сабад', () => onAdd(p), true);
