@@ -26,7 +26,7 @@ function harness(approved=true,active=true,stock=0,status='pending'){
 }
 
 
-test('16 seller locale-state combinations preserve independent approval, visibility, stock, native form naming semantics and loaded-catalog rule',async()=>{
+test('24 seller locale-state combinations preserve independent approval, visibility, stock, native form naming semantics and loaded-catalog rule',async()=>{
  for(const approved of [false,true])for(const active of [false,true])for(const stock of [0,5]){
   const h=harness(approved,active,stock),root=h.get('#view');await h.c.show('seller');
   const edit=h.walk(root).filter(n=>n.tag==='form')[2];
@@ -34,7 +34,7 @@ test('16 seller locale-state combinations preserve independent approval, visibil
   assert.equal(labels.length,6);
   const initial=labels.map(l=>l.children[0]);
   const calls=h.calls.length;
-  for(const lang of ['tg','en']){
+  for(const lang of ['tg','en','ru']){
    h.c.setLocale(lang);
    assert.equal(h.calls.length,calls);
    assert.equal(h.walk(root).filter(n=>n.tag==='form')[2],edit);
@@ -58,7 +58,7 @@ test('16 seller locale-state combinations preserve independent approval, visibil
   assert.equal(h.calls.filter(c=>c[0]==='rpc'||c[2]).length,0);
  }
 });
-test('30 mode/status/locale scenarios retain canonical finite action sets and never query on locale changes',async()=>{
+test('45 mode/status/locale scenarios retain canonical finite action sets and never query on locale changes',async()=>{
  const statuses=['pending','confirmed','shipped','fulfilled','cancelled'];
  const buyer={pending:['cancelled'],confirmed:[],shipped:[],fulfilled:[],cancelled:[]};
  const manager={pending:['confirmed','cancelled'],confirmed:['shipped','fulfilled','cancelled'],shipped:['fulfilled'],fulfilled:[],cancelled:[]};
@@ -69,7 +69,7 @@ test('30 mode/status/locale scenarios retain canonical finite action sets and ne
   await h.c.show(mode==='buyer'?'orders':mode);
   const article=h.walk(root).find(n=>n.tag==='article'&&h.walk(n).some(c=>c.tag==='span'));
   assert(article);const count=h.calls.length;
-  for(const lang of ['tg','en']){
+  for(const lang of ['tg','en','ru']){
    h.c.setLocale(lang);
    assert.equal(h.calls.length,count);
    assert(h.walk(article).some(n=>n.tag==='span'&&n.textContent===text(lang,statusKey[status])));
@@ -82,8 +82,8 @@ test('30 mode/status/locale scenarios retain canonical finite action sets and ne
 });
 test('translation key parity and strict fallback',()=>{
  const keys=Object.keys(dictionary.en).sort();
- assert.equal(keys.length,85);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());
- for(const k of keys){assert(dictionary.en[k].trim()&&dictionary.tg[k].trim());assert.deepEqual((dictionary.en[k].match(/\{\w+\}/g)||[]).sort(),(dictionary.tg[k].match(/\{\w+\}/g)||[]).sort());}
- for(const invalid of [null,undefined,[],['en'],{},'EN','constructor','__proto__','ru'])assert.equal(resolveLocale(invalid),'tg');
- assert.match(fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),/<select[^>]*id="language"[^>]*hidden|<select[^>]*hidden[^>]*id="language"/);
+ assert.equal(keys.length,85);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());assert.deepEqual(keys,Object.keys(dictionary.ru).sort());
+ for(const k of keys)for(const lang of ['tg','ru']){assert(dictionary.en[k].trim()&&dictionary[lang][k].trim());assert.deepEqual((dictionary.en[k].match(/\{\w+\}/g)||[]).sort(),(dictionary[lang][k].match(/\{\w+\}/g)||[]).sort());}
+ for(const invalid of [null,undefined,[],['en'],{},'EN','constructor','__proto__','RU',['ru']])assert.equal(resolveLocale(invalid),'tg');
+ assert.equal(resolveLocale('ru'),'ru');assert.match(fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),/<select[^>]*id="language"[^>]*hidden|<select[^>]*hidden[^>]*id="language"/);
 });
