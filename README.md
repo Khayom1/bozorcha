@@ -37,7 +37,7 @@ Bozorcha brings buyers, local businesses and marketplace operators into one self
 | Product images, payment gateway, carrier integration, automated tax | Not available in this release candidate |
 | Public marketplace operation | Not production-verified |
 
-Interface languages and English documentation are separate. The language choice is stored locally and changes controlled interface labels, not seller-entered content or product listings. Server diagnostics and date formatting may still follow their original language or browser settings. The proposed Russian source passed local synthetic tests; hosted browser checks remain to be completed before integration.
+Interface languages and English documentation are separate. The language choice is stored locally and changes controlled interface labels, not seller-entered content or product listings. Server diagnostics and date formatting may still follow their original language or browser settings. [Three-language CI run 52011209279](https://github.com/Khayom1/bozorcha/actions/runs/52011209279) passed 25 Node.js tests and three synthetic Chromium tests for source revision `0715a4dd2d8770fdb9b58dc1c120e9064ede93ca`, covering stored language preference, checkout retry and catalog limit notices. These tests do not verify a live backend or production checkout.
 
 ## Getting started
 
