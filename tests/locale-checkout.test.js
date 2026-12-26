@@ -79,3 +79,21 @@ test('quantity buttons keep visible glyphs, translated names and two-seller form
  }
  assert.deepEqual(h.writes,[['bozorcha.locale','en'],['bozorcha.locale','tg'],['bozorcha.locale','en']]);
 });
+
+test('a displayed stock-limit notice switches language without repeating action, altering form values or making requests',async()=>{
+ const h=harness({saved:'tg'});h.c.change(products[0],5);await h.c.show('cart');
+ const root=h.get('#view'),forms=h.walk(root).filter(n=>n.tag==='form'),ctrl=h.get('#language');
+ const fields=forms.flatMap(f=>h.walk(f).filter(n=>n.name));
+ for(const f of fields)f.value='fixture '+f.name;
+ const before=fields.map(f=>f.value),plus=h.walk(root).find(n=>n.tag==='button'&&n.attributes['aria-label']===text('tg','increaseQuantity',{title:products[0].title}));assert(plus);
+ plus.onclick();await new Promise(r=>setTimeout(r,0));
+ assert.equal(h.get('#notice').textContent,text('tg','stockInsufficient'));
+ assert.equal(h.get('#count').textContent,'6');assert.equal(h.calls.length,0);
+ ctrl.onchange({target:{value:'en'}});
+ assert.equal(h.get('#notice').textContent,text('en','stockInsufficient'));
+ assert.equal(h.get('#notice').className,'error');assert.equal(h.get('#count').textContent,'6');
+ assert.equal(h.calls.length,0);assert.deepEqual(fields.map(f=>f.value),before);
+ assert.deepEqual(h.walk(root).filter(n=>n.tag==='form'),forms);
+ ctrl.onchange({target:{value:'tg'}});assert.equal(h.get('#notice').textContent,text('tg','stockInsufficient'));
+ assert.equal(h.calls.length,0);
+});
