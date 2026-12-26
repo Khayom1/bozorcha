@@ -14,7 +14,7 @@
 
 > **Project status:** 1.0.0-rc.1. Bozorcha is a release candidate, not a production-verified marketplace. The frontend needs its own configured Supabase backend to accept orders.
 
-Bozorcha brings buyers, local businesses and marketplace operators into one self-hosted web application. Its goal is to make independent selling straightforward, especially in multilingual and mobile-first communities. The current interface is Tajik-first, with cash-on-delivery order flows and an uncomplicated deployment model.
+Bozorcha brings buyers, local businesses and marketplace operators into one self-hosted web application. Its goal is to make independent selling straightforward, especially in multilingual and mobile-first communities. The interface is Tajik-first with an English language option, payment-on-delivery order flows and an uncomplicated deployment model.
 
 ## Features
 
@@ -30,15 +30,15 @@ Bozorcha brings buyers, local businesses and marketplace operators into one self
 
 | Capability | Current status |
 | --- | --- |
-| Tajik interface | Implemented |
-| English and Russian interfaces | Planned localization targets; not available on current main |
+| Tajik and English interfaces | Tajik is the default; choose English from the language menu. |
+| Russian interface | Planned; not yet available |
 | Uzbek and additional languages | Planned, subject to demand and testing |
-| Payment method | Cash on delivery only |
+| Payment timing | Due on delivery; no integrated payment gateway |
 | Currency | TJS |
 | Product images, payment gateway, carrier integration, automated tax | Not available in this release candidate |
 | Public marketplace operation | Not production-verified |
 
-Interface languages and English documentation are separate. Seller-entered text remains seller-entered content; localization does not imply automatic translation of product listings.
+Interface languages and English documentation are separate. The language choice is stored locally and changes controlled interface labels, not seller-entered content or product listings. Server diagnostics and date formatting may still follow their original language or browser settings.
 
 ## Getting started
 
@@ -101,7 +101,7 @@ Before a public launch, rehearse the complete workflow in a **new, disposable** 
 These are proposed development goals, not shipped features.
 
 - **Discovery:** scalable catalog pagination, meaningful filters, accessible product images and a polished mobile layout.
-- **Languages:** complete English and Russian buyer, seller and operator flows, then additional locales such as Uzbek. Preserve Tajik as the default and validate every locale independently.
+- **Languages:** deepen Tajik and English buyer, seller and operator flows, then evaluate Russian and additional locales such as Uzbek. Preserve Tajik as the default and validate each locale independently.
 - **Reliability:** clearer checkout, reusable contact entry with explicit per-seller confirmation, order status, delivery and cancellation workflows; robust synthetic and staging verification.
 - **Trust:** seller profiles, order-linked reviews and moderation, with transparent data and accessibility standards.
 - **Differentiation:** lightweight low-bandwidth shopping, multilingual search and local cash-on-delivery workflows that work well across Central Asian communities.

@@ -1,3 +1,4 @@
+import {text} from './locale.js';
 // Catalog discovery operates on the loaded public rows, never on private data.
 const label = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ');
 const key = value => label(value).toLowerCase();
@@ -28,23 +29,27 @@ export function filterCatalog(entries, { query = '', category = '' } = {}) {
   });
 }
 
-export async function renderCatalog(target, { db, node, btn, money, onAdd, onCatalog }) {
-  target.append(node('h1', 'Бозорча'), node('p', 'Маҳсулоти фурӯшандагони тасдиқшуда', 'muted'));
+// The default keeps the existing Tajik standalone renderer contract.
+const tajik=(el,key,values={},property='textContent')=>{
+  el[property==='label'?'textContent':property]=text('tg',key,values);return el;
+};
+export async function renderCatalog(target, { db, node, btn, money, onAdd, onCatalog, localize=tajik }) {
+  target.append(localize(node('h1'),'catalogHeading'),localize(node('p',undefined,'muted'),'catalogDescription'));
   const filters = node('div', undefined, 'panel stack catalog-filters');
-  const searchLabel = node('label', 'Ҷустуҷӯи маҳсулот ё мағоза');
+  const searchLabel = localize(node('label','Ҷустуҷӯи маҳсулот ё мағоза'),'search',{},'label');
   const search = node('input');
   search.type = 'search';
-  search.placeholder = 'Ном, категория, тавсиф ё мағоза';
+  localize(search,'searchPlaceholder',{},'placeholder');
   search.disabled = true;
   searchLabel.append(search);
-  const categoryLabel = node('label', 'Категория');
+  const categoryLabel = localize(node('label','Категория'),'category',{},'label');
   const category = node('select');
-  const all = node('option', 'Ҳамаи категорияҳо');
+  const all = localize(node('option'),'allCategories');
   all.value = '';
   category.append(all);
   category.disabled = true;
   categoryLabel.append(category);
-  const status = node('p', 'Боргирӣ...', 'muted');
+  const status = localize(node('p',undefined,'muted'),'loading');
   status.setAttribute('role', 'status');
   filters.append(searchLabel, categoryLabel, status);
   const grid = node('div', undefined, 'grid');
@@ -58,14 +63,14 @@ export async function renderCatalog(target, { db, node, btn, money, onAdd, onCat
       db(`bz_products?select=id,shop_id,title,description,category,price,stock,active&active=eq.true&order=created_at.desc&limit=${limit}`)
     ]);
   } catch (error) {
-    if (target.isConnected) status.textContent = 'Боргирӣ ноком шуд.';
+    if (target.isConnected) localize(status,'loadFailed');
     throw error;
   }
   // An earlier request must not update shared cart labels or a newer view.
   if (!target.isConnected) return;
   const entries = buildCatalog(shops, products);
-  const capped = [shops.length >= limit && "мағозаҳо", products.length >= limit && "маҳсулот"].filter(Boolean);
-  const limitNotice = capped.length ? ` · Рӯйхати ${capped.join(" ва ")} метавонад нопурра бошад (ҳадди ${limit} сабт).` : "";
+  const shopCapped=shops.length>=limit,productCapped=products.length>=limit;
+  const resultsKey=shopCapped?(productCapped?'resultsCapBoth':'resultsCapShops'):(productCapped?'resultsCapProducts':'results');
   onCatalog(shops.filter(shop => shop.approved === true));
   const options = categoryOptions(entries);
   for (const { value, text } of options) {
@@ -78,17 +83,17 @@ export async function renderCatalog(target, { db, node, btn, money, onAdd, onCat
   function paint() {
     const visible = filterCatalog(entries, { query: search.value, category: category.value });
     grid.replaceChildren();
-    status.textContent = `Натиҷаҳо: ${visible.length} аз ${entries.length}${limitNotice}`;
+    localize(status,resultsKey,{visible:visible.length,total:entries.length,limit});
     for (const { product: p, shop } of visible) {
       const card = node('article', undefined, 'product');
-      const button = btn('Ба сабад', () => onAdd(p), true);
+      const button = localize(btn('', () => onAdd(p), true),'addToCart');
       button.disabled = p.stock <= 0;
       card.append(node('small', shop.name + (p.category ? ' · ' + p.category : '')),
         node('h2', p.title), node('p', p.description), node('p', money(p.price), 'price'),
-        node('small', 'Захира: ' + p.stock), button);
+        localize(node('small'),'stockCount',{stock:p.stock}), button);
       grid.append(card);
     }
-    if (!visible.length) grid.append(node('p', 'Маҳсулот ёфт нашуд.'));
+    if (!visible.length) grid.append(localize(node('p'),'noProducts'));
   }
   search.oninput = paint;
   category.onchange = paint;
