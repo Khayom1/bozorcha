@@ -1,4 +1,4 @@
-// Native-browser acceptance of private TG/EN locale UI; every network request is a fixture.
+// Native-browser acceptance of private TG/EN/RU locale UI; every network request is a fixture.
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),{join}=require('node:path'),{chromium}=require('playwright');
 let browser;
 before(async()=>{browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})});
@@ -6,16 +6,17 @@ after(async()=>browser?.close());
 const origin='http://127.0.0.1:3100';
 const root=join(__dirname,'../web');
 const files=new Set(['/index.html','/app.js','/api.js','/config.js','/core.js','/catalog.js','/locale.js','/style.css']);
-async function platform(t,configured){
+async function platform(t,configured,{cappedShops=false}={}){
  const context=await browser.newContext({viewport:{width:320,height:844},serviceWorkers:'block'});
  t.after(()=>context.close());
- const calls=[],orders=[],errors=[];
+ const calls=[],orders=[],errors=[],blocked=[];
  const shops=[{id:'s1',name:'Дӯкони Нав',approved:true},{id:'s2',name:'Дӯкони Дуюм',approved:true}];
+ if(cappedShops)for(let i=2;i<1000;i++)shops.push({id:'s'+(i+1),name:'Synthetic shop '+i,approved:true});
  const products=[{id:'p1',shop_id:'s1',title:'Чой',description:'Чойи сабз',category:'Нӯшокӣ',price:.10,stock:2,active:true},{id:'p2',shop_id:'s2',title:'Нон',description:'Нони гарм',category:'Хӯрок',price:.75,stock:5,active:true}];
  if(configured)await context.addInitScript(({origin})=>sessionStorage.setItem('bozorcha.session.'+origin,JSON.stringify({user:{id:'fixture-buyer',email:'fixture@example.invalid'},expires_at:Date.now()/1000+3600,access_token:'fixture-only'})),{origin});
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());
-  if(url.origin!==origin)return route.abort();
+  if(url.origin!==origin){blocked.push(url.origin);return route.abort();}
   if(url.pathname==='/config.js'&&configured)return route.fulfill({body:"export const config={url:"+JSON.stringify(origin)+",key:'sb_publishable_fixture'};",contentType:'text/javascript'});
   if(files.has(url.pathname))return route.fulfill({path:join(root,url.pathname)});
   if(url.pathname==='/favicon.ico')return route.fulfill({status:204});
@@ -34,11 +35,11 @@ async function platform(t,configured){
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/index.html');
- return {page,context,calls,orders,errors};
+ return {page,context,calls,orders,errors,blocked};
 }
 const fits=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
 test('unconfigured UI language preference: visible chooser, keyboard, reload, strict fallback; no backend',async t=>{
- const {page,calls,errors}=await platform(t,false);
+ const {page,calls,errors,blocked}=await platform(t,false);
  const control=page.getByRole('combobox',{name:'Забон',exact:true});
  await control.waitFor({state:'visible'});
  assert.equal(await control.inputValue(),'tg');
@@ -53,13 +54,18 @@ test('unconfigured UI language preference: visible chooser, keyboard, reload, st
  await page.reload();
  await page.waitForFunction(()=>document.documentElement.lang==='en');
  assert.equal(await page.getByRole('combobox',{name:'Language',exact:true}).inputValue(),'en');
+ await page.locator('#language').selectOption('ru');
+ await page.waitForFunction(()=>document.documentElement.lang==='ru');
+ assert.equal(await page.getByRole('combobox',{name:'Язык',exact:true}).inputValue(),'ru');
+ assert(await fits(page));await page.reload();await page.waitForFunction(()=>document.documentElement.lang==='ru');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('bozorcha.locale')),'ru');
  await page.evaluate(()=>localStorage.setItem('bozorcha.locale','constructor'));
  await page.reload();await page.getByRole('combobox',{name:'Забон',exact:true}).waitFor();
  assert.equal(await page.locator('html').getAttribute('lang'),'tg');
- assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);
+ assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
 });
 test('synthetic two-seller checkout: accessible quantity names, locale changes, retry with same request and other seller retained',async t=>{
- const {page,calls,orders,errors}=await platform(t,true);
+ const {page,calls,orders,errors,blocked}=await platform(t,true);
  await page.waitForFunction(()=>document.querySelectorAll('.product').length===2);
  const language=page.locator('#language');
  assert(await language.isVisible());
@@ -82,17 +88,21 @@ test('synthetic two-seller checkout: accessible quantity names, locale changes, 
  await page.getByText('Захира намерасад',{exact:true}).waitFor();
  await language.selectOption('en');
  assert.equal(await page.locator('#notice').textContent(),'Insufficient stock');
+ await language.selectOption('ru');assert.equal(await page.locator('#notice').textContent(),'Недостаточно товара в наличии');
  assert.deepEqual(await values(),before);assert.equal(calls.length,requests);assert.equal(await page.locator('#count').textContent(),'3');
- for(const lang of ['tg','en']){
+ const quantityNames={tg:'Зиёд кардани миқдори Чой',ru:'Увеличить количество: Чой',en:'Increase quantity of Чой'};
+ for(const lang of ['tg','ru','en']){
   await language.selectOption(lang);
   assert.deepEqual(await values(),before);assert.equal(calls.length,requests);
   assert.equal(await page.locator('#count').textContent(),'3');assert(await fits(page));
+  assert.equal(await page.getByRole('button',{name:quantityNames[lang],exact:true}).textContent(),'+');
  }
  await forms.nth(0).getByRole('button',{name:'Place order'}).click();
  await page.getByText('Synthetic transport failure',{exact:true}).waitFor();
  assert.equal(orders.length,1);assert.equal(await page.locator('#count').textContent(),'3');
  assert.deepEqual(await values(),before);
- await language.selectOption('tg');await language.selectOption('en');
+ const afterFailure=calls.length;await language.selectOption('tg');await language.selectOption('ru');await language.selectOption('en');
+ assert.deepEqual(await values(),before);assert.equal(calls.length,afterFailure);assert.equal(orders.length,1);
  await forms.nth(0).getByRole('button',{name:'Place order'}).click();
  await page.getByText('Order accepted: fixture-order-id',{exact:true}).waitFor();
  assert.equal(orders.length,2);assert.deepEqual(orders[1],orders[0]);
@@ -101,5 +111,25 @@ test('synthetic two-seller checkout: accessible quantity names, locale changes, 
  assert.equal(await page.locator('#count').textContent(),'1');
  await page.locator('[data-view=cart]').click();
  assert.equal(await forms.count(),1);assert(await page.locator('#view').innerText().then(s=>s.includes('Нон')));
- assert.deepEqual(errors,[]);
+ assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
+});
+test('synthetic capped catalog retains filter IDs, query, results and honest limit warning across three locales',async t=>{
+ const {page,calls,orders,errors,blocked}=await platform(t,true,{cappedShops:true});
+ await page.waitForFunction(()=>document.querySelectorAll('.product').length===2);
+ const language=page.locator('#language'),search=page.locator('.catalog-filters input[type=search]'),category=page.locator('.catalog-filters select'),status=page.locator('.catalog-filters [role=status]');
+ const ids=await category.locator('option').evaluateAll(options=>options.map(o=>o.value));
+ const priorCalls=calls.length;
+ await category.selectOption('нӯшокӣ');await search.fill('Чой');
+ assert.deepEqual(await page.locator('.product h2').allTextContents(),['Чой']);
+ const expected={tg:'Натиҷаҳо: 1 аз 2 · Рӯйхати мағозаҳо метавонад нопурра бошад (ҳадди 1000 сабт).',en:'Results: 1 of 2 · The shop list may be incomplete (limit: 1000 records).',ru:'Результаты: 1 из 2 · Список магазинов может быть неполным (лимит: 1000 записей).'};
+ for(const lang of ['tg','en','ru','tg']){
+  await language.selectOption(lang);assert.equal(await status.textContent(),expected[lang]);
+  assert.equal(await search.inputValue(),'Чой');assert.equal(await category.inputValue(),'нӯшокӣ');
+  assert.deepEqual(await category.locator('option').evaluateAll(options=>options.map(o=>o.value)),ids);
+  assert.deepEqual(await page.locator('.product h2').allTextContents(),['Чой']);assert.equal(calls.length,priorCalls);
+  for(const width of [320,1024]){await page.setViewportSize({width,height:844});assert(await fits(page))}
+ }
+ await search.fill('no synthetic match');assert.equal(await page.locator('.product').count(),0);
+ await language.selectOption('ru');assert.equal(await status.textContent(),expected.ru.replace('1 из 2','0 из 2'));
+ assert.equal(await category.inputValue(),'нӯшокӣ');assert.equal(calls.length,priorCalls);assert.deepEqual(orders,[]);assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
 });
