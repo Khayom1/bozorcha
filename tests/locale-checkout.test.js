@@ -31,7 +31,7 @@ test('failed transport retries exact request across locale switches and preserve
  assert.equal(h.get('#count').textContent,'3');
  assert.equal(vm.runInContext("requests.get('s1')",h.c),'synthetic-request-id');
  assert.equal(vm.runInContext("cart.get('p1').quantity",h.c),2);
- for(const lang of ['tg','en']){h.c.setLocale(lang);assert.deepEqual(fields.map(list=>list.map(f=>[f.name,f.value])),expected);}
+ for(const lang of ['tg','ru','en']){h.c.setLocale(lang);assert.deepEqual(fields.map(list=>list.map(f=>[f.name,f.value])),expected);}
  assert.equal(h.calls.length,1);
  forms[0].onsubmit({preventDefault(){}});await new Promise(r=>setTimeout(r,0));
  const checkout=h.calls.filter(x=>x[1]==='bz_checkout');
@@ -46,10 +46,10 @@ test('failed transport retries exact request across locale switches and preserve
 });
 
 test('only explicit locale preference writes, invalid fallback, storage denied and configuration screen without API calls',async()=>{
- for(const [saved,fail,expected] of [['en',false,'en'],['ru',false,'tg'],['constructor',false,'tg'],[null,false,'tg'],['en',true,'tg']]){
+ for(const [saved,fail,expected] of [['en',false,'en'],['ru',false,'ru'],['RU',false,'tg'],['constructor',false,'tg'],[null,false,'tg'],['en',true,'tg']]){
   const h=harness({saved,fail,configured:false});const ctrl=h.get('#language');await h.c.show('catalog');
-  assert.equal(ctrl.value,expected);assert.equal(ctrl.hidden,false);assert.equal(ctrl.attributes['aria-label'],expected==='en'?'Language':'Забон');
-  assert.equal(h.get('#initialLoading').textContent,expected==='en'?'Loading…':'Боргирӣ...');
+  assert.equal(ctrl.value,expected);assert.equal(ctrl.hidden,false);assert.equal(ctrl.attributes['aria-label'],text(expected,'language'));
+  assert.equal(h.get('#initialLoading').textContent,text(expected,'loading'));
   assert.equal(h.calls.length,0);assert.equal(h.writes.length,0);
   assert(h.walk(h.get('#view')).some(n=>n.textContent===text(expected,'configuration')));
   ctrl.onchange({target:{value:'en'}});
@@ -66,7 +66,7 @@ test('quantity buttons keep visible glyphs, translated names and two-seller form
  assert.equal(buttons.length,4);
  const forms=h.walk(root).filter(n=>n.tag==='form');
  for(const form of forms)for(const f of h.walk(form).filter(n=>n.name))f.value='fixture '+f.name;
- for(const lang of ['en','tg','en']){
+ for(const lang of ['en','ru','tg','en']){
   ctrl.onchange({target:{value:lang}});
   assert.equal(h.calls.length,0);assert.equal(h.get('#count').textContent,'3');
   assert.deepEqual(h.walk(root).filter(n=>n.tag==='form'),forms);
@@ -77,7 +77,7 @@ test('quantity buttons keep visible glyphs, translated names and two-seller form
   }
   for(const form of forms)for(const f of h.walk(form).filter(n=>n.name))assert.equal(f.value,'fixture '+f.name);
  }
- assert.deepEqual(h.writes,[['bozorcha.locale','en'],['bozorcha.locale','tg'],['bozorcha.locale','en']]);
+ assert.deepEqual(h.writes,[['bozorcha.locale','en'],['bozorcha.locale','ru'],['bozorcha.locale','tg'],['bozorcha.locale','en']]);
 });
 
 test('a displayed stock-limit notice switches language without repeating action, altering form values or making requests',async()=>{
@@ -94,6 +94,7 @@ test('a displayed stock-limit notice switches language without repeating action,
  assert.equal(h.get('#notice').className,'error');assert.equal(h.get('#count').textContent,'6');
  assert.equal(h.calls.length,0);assert.deepEqual(fields.map(f=>f.value),before);
  assert.deepEqual(h.walk(root).filter(n=>n.tag==='form'),forms);
+ ctrl.onchange({target:{value:'ru'}});assert.equal(h.get('#notice').textContent,text('ru','stockInsufficient'));
  ctrl.onchange({target:{value:'tg'}});assert.equal(h.get('#notice').textContent,text('tg','stockInsufficient'));
  assert.equal(h.calls.length,0);
 });
