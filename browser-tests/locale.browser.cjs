@@ -11,7 +11,7 @@ async function platform(t,configured){
  t.after(()=>context.close());
  const calls=[],orders=[],errors=[];
  const shops=[{id:'s1',name:'Дӯкони Нав',approved:true},{id:'s2',name:'Дӯкони Дуюм',approved:true}];
- const products=[{id:'p1',shop_id:'s1',title:'Чой',description:'Чойи сабз',category:'Нӯшокӣ',price:.10,stock:5,active:true},{id:'p2',shop_id:'s2',title:'Нон',description:'Нони гарм',category:'Хӯрок',price:.75,stock:5,active:true}];
+ const products=[{id:'p1',shop_id:'s1',title:'Чой',description:'Чойи сабз',category:'Нӯшокӣ',price:.10,stock:2,active:true},{id:'p2',shop_id:'s2',title:'Нон',description:'Нони гарм',category:'Хӯрок',price:.75,stock:5,active:true}];
  if(configured)await context.addInitScript(({origin})=>sessionStorage.setItem('bozorcha.session.'+origin,JSON.stringify({user:{id:'fixture-buyer',email:'fixture@example.invalid'},expires_at:Date.now()/1000+3600,access_token:'fixture-only'})),{origin});
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());
@@ -77,6 +77,12 @@ test('synthetic two-seller checkout: accessible quantity names, locale changes, 
  for(let i=0;i<2;i++)for(const field of ['name','phone','address'])await forms.nth(i).locator('[name='+field+']').fill(field+' fixture '+i);
  const values=async()=>Promise.all([0,1].map(i=>Promise.all(['name','phone','address'].map(k=>forms.nth(i).locator('[name='+k+']').inputValue()))));
  const before=await values(),requests=calls.length;
+ await language.selectOption('tg');
+ await page.getByRole('button',{name:'Зиёд кардани миқдори Чой',exact:true}).click();
+ await page.getByText('Захира намерасад',{exact:true}).waitFor();
+ await language.selectOption('en');
+ assert.equal(await page.locator('#notice').textContent(),'Insufficient stock');
+ assert.deepEqual(await values(),before);assert.equal(calls.length,requests);assert.equal(await page.locator('#count').textContent(),'3');
  for(const lang of ['tg','en']){
   await language.selectOption(lang);
   assert.deepEqual(await values(),before);assert.equal(calls.length,requests);
