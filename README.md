@@ -14,7 +14,7 @@
 
 > **Project status:** 1.0.0-rc.1. Bozorcha is a release candidate, not a production-verified marketplace. The frontend needs its own configured Supabase backend to accept orders.
 
-Bozorcha brings buyers, local businesses and marketplace operators into one self-hosted web application. Its goal is to make independent selling straightforward, especially in multilingual and mobile-first communities. The interface is Tajik-first with an English language option, payment-on-delivery order flows and an uncomplicated deployment model.
+Bozorcha brings buyers, local businesses and marketplace operators into one self-hosted web application. Its goal is to make independent selling straightforward, especially in multilingual and mobile-first communities. The interface is Tajik-first with English and Russian language options, payment-on-delivery order flows and an uncomplicated deployment model.
 
 ## Features
 
@@ -30,15 +30,14 @@ Bozorcha brings buyers, local businesses and marketplace operators into one self
 
 | Capability | Current status |
 | --- | --- |
-| Tajik and English interfaces | Tajik is the default; choose English from the language menu. |
-| Russian interface | Planned; not yet available |
+| Tajik, English and Russian interfaces | Tajik is the default; choose English or Russian from the language menu. |
 | Uzbek and additional languages | Planned, subject to demand and testing |
 | Payment timing | Due on delivery; no integrated payment gateway |
 | Currency | TJS |
 | Product images, payment gateway, carrier integration, automated tax | Not available in this release candidate |
 | Public marketplace operation | Not production-verified |
 
-Interface languages and English documentation are separate. The language choice is stored locally and changes controlled interface labels, not seller-entered content or product listings. Server diagnostics and date formatting may still follow their original language or browser settings.
+Interface languages and English documentation are separate. The language choice is stored locally and changes controlled interface labels, not seller-entered content or product listings. Server diagnostics and date formatting may still follow their original language or browser settings. [Three-language CI run 52011209279](https://github.com/Khayom1/bozorcha/actions/runs/52011209279) passed 25 Node.js tests and three synthetic Chromium tests for source revision `0715a4dd2d8770fdb9b58dc1c120e9064ede93ca`, covering stored language preference, checkout retry and catalog limit notices. These tests do not verify a live backend or production checkout.
 
 ## Getting started
 
@@ -101,7 +100,7 @@ Before a public launch, rehearse the complete workflow in a **new, disposable** 
 These are proposed development goals, not shipped features.
 
 - **Discovery:** scalable catalog pagination, meaningful filters, accessible product images and a polished mobile layout.
-- **Languages:** deepen Tajik and English buyer, seller and operator flows, then evaluate Russian and additional locales such as Uzbek. Preserve Tajik as the default and validate each locale independently.
+- **Languages:** deepen Tajik, English and Russian buyer, seller and operator flows, then evaluate additional locales such as Uzbek. Preserve Tajik as the default and validate each locale independently.
 - **Reliability:** clearer checkout, reusable contact entry with explicit per-seller confirmation, order status, delivery and cancellation workflows; robust synthetic and staging verification.
 - **Trust:** seller profiles, order-linked reviews and moderation, with transparent data and accessibility standards.
 - **Differentiation:** lightweight low-bandwidth shopping, multilingual search and local cash-on-delivery workflows that work well across Central Asian communities.
