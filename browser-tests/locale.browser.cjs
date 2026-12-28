@@ -6,7 +6,7 @@ after(async()=>browser?.close());
 const origin='http://127.0.0.1:3100';
 const root=join(__dirname,'../web');
 const files=new Set(['/index.html','/app.js','/api.js','/config.js','/core.js','/catalog.js','/locale.js','/style.css']);
-async function platform(t,configured,{cappedShops=false}={}){
+async function platform(t,configured,{cappedShops=false,orderRows=[]}={}){
  const context=await browser.newContext({viewport:{width:320,height:844},serviceWorkers:'block'});
  t.after(()=>context.close());
  const calls=[],orders=[],errors=[],blocked=[];
@@ -26,7 +26,7 @@ async function platform(t,configured,{cappedShops=false}={}){
   if(url.pathname==='/rest/v1/rpc/bz_is_admin'&&req.method()==='POST')return route.fulfill({json:false});
   if(url.pathname==='/rest/v1/bz_shops'&&req.method()==='GET')return route.fulfill({json:url.searchParams.has('owner_id')?[]:shops});
   if(url.pathname==='/rest/v1/bz_products'&&req.method()==='GET')return route.fulfill({json:products});
-  if(url.pathname==='/rest/v1/bz_orders'&&req.method()==='GET')return route.fulfill({json:[]});
+  if(url.pathname==='/rest/v1/bz_orders'&&req.method()==='GET')return route.fulfill({json:orderRows});
   if(url.pathname==='/rest/v1/rpc/bz_checkout'&&req.method()==='POST'){
    orders.push(req.postDataJSON());
    return orders.length===1?route.fulfill({status:503,json:{message:'Synthetic transport failure'}}):route.fulfill({json:'fixture-order-id'});
@@ -132,4 +132,31 @@ test('synthetic capped catalog retains filter IDs, query, results and honest lim
  await search.fill('no synthetic match');assert.equal(await page.locator('.product').count(),0);
  await language.selectOption('ru');assert.equal(await status.textContent(),expected.ru.replace('1 из 2','0 из 2'));
  assert.equal(await category.inputValue(),'нӯшокӣ');assert.equal(calls.length,priorCalls);assert.deepEqual(orders,[]);assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
+});
+
+test('same-prefix orders disclose exact selectable IDs in three languages without extra reads',async t=>{
+ const ids=['12345678-aaaa-4aaa-8aaa-aaaaaaaaaaaa','12345678-bbbb-4bbb-8bbb-bbbbbbbbbbbb'];
+ const orderRows=ids.map(id=>({id,status:'pending',total:.2,created_at:'2026-12-25T12:00:00Z',customer_name:'Fixture',phone:'000',address:'Fixture',bz_order_items:[]}));
+ const {page,calls,orders,errors,blocked}=await platform(t,true,{orderRows});
+ await page.waitForFunction(()=>document.querySelectorAll('.product').length===2);
+ await page.selectOption('#language','en');await page.locator('[data-view=orders]').click();
+ const summaries=page.locator('#view article details summary'),fields=page.locator('#view article details textarea');
+ await summaries.nth(1).waitFor();assert.equal(await summaries.count(),2);assert.equal(await fields.count(),2);
+ const count=calls.length;
+ for(let i=0;i<ids.length;i++){
+  assert.equal(await fields.nth(i).isVisible(),false);
+  await summaries.nth(i).focus();await page.keyboard.press('Enter');
+  await fields.nth(i).waitFor({state:'visible'});await page.keyboard.press('Tab');
+  assert.equal(await fields.nth(i).evaluate(e=>e===document.activeElement),true);
+  await page.keyboard.press('Control+a');
+  const selection=await fields.nth(i).evaluate(e=>({value:e.value,selected:e.value.slice(e.selectionStart,e.selectionEnd),readOnly:e.readOnly,dir:e.dir}));
+  assert.deepEqual(selection,{value:ids[i],selected:ids[i],readOnly:true,dir:'ltr'});
+  await page.keyboard.type('x');assert.equal(await fields.nth(i).inputValue(),ids[i]);
+  assert(await fits(page));
+ }
+ for(const [locale,label] of [['tg','Рақами пурраи фармоиш'],['ru','Полный номер заказа'],['en','Full order reference']]){
+  await page.selectOption('#language',locale);assert.equal(await page.getByRole('textbox',{name:label,exact:true}).count(),2);
+  assert.deepEqual(await fields.evaluateAll(els=>els.map(e=>e.value)),ids);
+ }
+ assert.equal(calls.length,count);assert.deepEqual(orders,[]);assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);
 });
