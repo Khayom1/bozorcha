@@ -84,6 +84,8 @@ const messages = {
   resultsCapBoth: ['Натиҷаҳо: {visible} аз {total} · Рӯйхати мағозаҳо ва маҳсулот метавонад нопурра бошад (ҳадди {limit} сабт).', 'Results: {visible} of {total} · Shop and product lists may be incomplete (limit: {limit} records).', "Результаты: {visible} из {total} · Списки магазинов и товаров могут быть неполными (лимит: {limit} записей)."],
   addToCart: ['Ба сабад', 'Add to cart', "В корзину"],
   stockCount: ['Захира: {stock}', 'Stock: {stock}', "Остаток: {stock}"],
+  showOrderReference: ['Нишон додани рақами пурраи фармоиш', 'Show full order reference', 'Показать полный номер заказа'],
+  fullOrderReference: ['Рақами пурраи фармоиш', 'Full order reference', 'Полный номер заказа'],
   noProducts: ['Маҳсулот ёфт нашуд.', 'No products found.', "Товары не найдены."],
 };
 

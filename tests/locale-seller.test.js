@@ -73,6 +73,9 @@ test('45 mode/status/locale scenarios retain canonical finite action sets and ne
    h.c.setLocale(lang);
    assert.equal(h.calls.length,count);
    assert(h.walk(article).some(n=>n.tag==='span'&&n.textContent===text(lang,statusKey[status])));
+   const details=h.walk(article).find(n=>n.tag==='details');assert(details);
+   assert.equal(details.children[0].textContent,text(lang,'showOrderReference'));
+   const reference=details.children[1];assert.equal(reference.tag,'textarea');assert.equal(reference.value,order.id);assert.equal(reference.readOnly,true);assert.equal(reference.dir,'ltr');assert.equal(reference.attributes['aria-label'],text(lang,'fullOrderReference'));
    const expected=(mode==='buyer'?buyer:manager)[status].map(s=>text(lang,actionKey[s]));
    assert.deepEqual(h.walk(article).filter(n=>n.tag==='button').map(n=>n.textContent),expected);
    assert(h.walk(article).filter(n=>n.tag==='button').every(n=>n.type==='button'&&n.textContent.length>0));
@@ -82,7 +85,7 @@ test('45 mode/status/locale scenarios retain canonical finite action sets and ne
 });
 test('translation key parity and strict fallback',()=>{
  const keys=Object.keys(dictionary.en).sort();
- assert.equal(keys.length,85);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());assert.deepEqual(keys,Object.keys(dictionary.ru).sort());
+ assert.equal(keys.length,87);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());assert.deepEqual(keys,Object.keys(dictionary.ru).sort());
  for(const k of keys)for(const lang of ['tg','ru']){assert(dictionary.en[k].trim()&&dictionary[lang][k].trim());assert.deepEqual((dictionary.en[k].match(/\{\w+\}/g)||[]).sort(),(dictionary[lang][k].match(/\{\w+\}/g)||[]).sort());}
  for(const invalid of [null,undefined,[],['en'],{},'EN','constructor','__proto__','RU',['ru']])assert.equal(resolveLocale(invalid),'tg');
  assert.equal(resolveLocale('ru'),'ru');assert.match(fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),/<select[^>]*id="language"[^>]*hidden|<select[^>]*hidden[^>]*id="language"/);
