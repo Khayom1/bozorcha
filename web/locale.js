@@ -39,6 +39,7 @@ const messages = {
   phone: ['Телефон', 'Phone', "Телефон"],
   address: ['Суроға', 'Address', "Адрес"],
   placeOrder: ['Фармоиш додан', 'Place order', "Оформить заказ"],
+  acceptedThisSession: ['Фармоишҳои қабулшуда дар ин ҷаласа', 'Orders accepted in this session', 'Заказы, принятые в этом сеансе'],
   orderAccepted: ['Фармоиш қабул шуд: {id}', 'Order accepted: {id}', "Заказ принят: {id}"],
   accountHeading: ['Ҳисоби корбар', 'Your account', "Ваш аккаунт"],
   user: ['Корбар', 'User', "Пользователь"],

@@ -27,7 +27,7 @@ localize(languageControl,'language',{},'aria-label');
 const initialLoading=document.querySelector('#initialLoading');
 if(initialLoading)localize(initialLoading,'loading');
 setLocale(locale);languageControl.hidden=false;
-languageControl.onchange=e=>{setLocale(e.target.value);try{localStorage.setItem(languagePreference,locale)}catch{}};
+languageControl.onchange=e=>{syncAcceptedReceipts();setLocale(e.target.value);try{localStorage.setItem(languagePreference,locale)}catch{}};
 
 const statusKeys={pending:'statusPending',confirmed:'statusConfirmed',shipped:'statusShipped',fulfilled:'statusFulfilled',cancelled:'statusCancelled'};
 const actionKeys={confirmed:'actionConfirm',shipped:'actionShip',fulfilled:'actionFulfill',cancelled:'actionCancel'};
@@ -37,7 +37,31 @@ const uid=()=>current()?.user?.id;
 const checkoutAttempts=new Map();
 const reconcileBuyers=new Set();
 let cartOwner=uid(),cartEpoch=authGeneration();
+// Confirmed receipts contain only seller label and acknowledged order ID, in page memory.
+const acceptedReceipts=new Map();
+let receiptOwner=uid(),receiptEpoch=authGeneration(),receiptPanel=null;
+function syncAcceptedReceipts(){
+ const buyer=uid(),epoch=authGeneration();
+ if(buyer===receiptOwner&&epoch===receiptEpoch)return;
+ acceptedReceipts.clear();receiptOwner=buyer;receiptEpoch=epoch;
+ if(receiptPanel){receiptPanel.replaceChildren();receiptPanel.hidden=true;receiptPanel=null;}
+ if(bindings.get(notice)?.key==='orderAccepted')msg('');
+}
+function renderAcceptedReceipts(){
+ syncAcceptedReceipts();
+ if(!uid()||!acceptedReceipts.size)return;
+ const section=localize(node('section',undefined,'panel stack'),'acceptedThisSession',{},'aria-label');
+ section.append(localize(node('h2'),'acceptedThisSession'));
+ for(const {seller,id} of acceptedReceipts.values()){
+  const ref=node('textarea');ref.readOnly=true;ref.rows=2;ref.dir='ltr';ref.value=id;
+  localize(ref,'fullOrderReference',{},'aria-label');
+  section.append(add(node('div',undefined,'stack'),node('strong',seller),ref));
+ }
+ root.append(section);receiptPanel=section;
+}
+
 function syncCheckoutOwner(){
+ syncAcceptedReceipts();
  const buyer=uid(),epoch=authGeneration();
  if(buyer===cartOwner&&epoch===cartEpoch)return false;
  if(cartOwner&&checkoutAttempts.size)reconcileBuyers.add(cartOwner);
@@ -58,7 +82,7 @@ function add(p,...children){p.append(...children);return p;}
 function msg(text,error=false){bindings.delete(notice);notice.textContent=text;notice.className=error?'error':'';}
 function msgKey(key,values={},error=false){localize(notice,key,values);notice.className=error?'error':'';}
 const stockLimitError=new Error('stockInsufficient');
-async function run(fn,b){if(b)b.disabled=true;try{msg('');await fn()}catch(e){if(e===stockLimitError)msgKey('stockInsufficient',{},true);else if(e===checkoutBlocked)msgKey('checkoutEditLocked',{},true);else msg(e.message||String(e),true)}finally{if(b)b.disabled=false}}
+async function run(fn,b){if(b)b.disabled=true;try{msg('');await fn()}catch(e){if(e===stockLimitError)msgKey('stockInsufficient',{},true);else if(e===checkoutBlocked)msgKey('checkoutEditLocked',{},true);else msg(e.message||String(e),true)}finally{syncAcceptedReceipts();if(b)b.disabled=false}}
 function btn(text,fn,primary=false){const b=node('button',text,primary?'primary':'');b.type='button';b.onclick=()=>run(fn,b);return b;}
 function field(f,name,title,type='text',value='',required=true,key=null){const l=node('label',title),i=node(type==='textarea'?'textarea':'input');if(key)localize(l,key,{},'label');if(type!=='textarea')i.type=type;i.name=name;i.required=required;if(type==='checkbox')i.checked=Boolean(value);else i.value=value;add(f,add(l,i));return i;}
 function form(title,key=null,values={}){const f=node('form',undefined,'panel stack');const label=node('h2',title);f.append(key?localize(label,key,values):label);return f;}
@@ -126,8 +150,10 @@ async function checkoutSeller(f,shopId,buyer,epoch){
  const active=()=>buyer===uid()&&epoch===authGeneration()&&checkoutAttempts.get(shopId)===attempt&&attempt.ticket===ticket&&attempt.state==='pending';
  let id;
  try{id=await rpc('bz_checkout',attempt.payload);if(!validReceipt(id))throw Error('Unknown checkout result');}
- catch{if(!active())return;attempt.state='unknown';renderCheckoutState('checkoutUnknown',{},true);return;}
- if(!active())return;
+ catch{if(!active()){syncAcceptedReceipts();return;}attempt.state='unknown';renderCheckoutState('checkoutUnknown',{},true);return;}
+ if(!active()){syncAcceptedReceipts();return;}
+ syncAcceptedReceipts();
+ if(!acceptedReceipts.has(id.toLowerCase()))acceptedReceipts.set(id.toLowerCase(),{seller:shops.find(s=>s.id===shopId)?.name||shopId,id});
  for(const item of attempt.payload.p_items)cart.delete(item.id);
  checkoutAttempts.delete(shopId);requests.delete(shopId);nav();
  // A valid acknowledgement is distinct from any optional history retrieval.
@@ -161,7 +187,7 @@ async function refreshSellerAfterSave(owner,shopId,epoch){
 }
 async function seller(target){const valid=viewGuard(),shopId=shop?.id;root.append(localize(node('h1'),'sellerHeading'));target.append(shopForm(shop));if(!shopId)return;target.append(localize(node('p'),shop.approved?'shopApproved':'shopPending'));const rows=await db('bz_products?select=*&shop_id=eq.'+shopId+'&order=created_at.desc&limit=1000');if(!valid()||shop?.id!==shopId)return;target.append(productForm(null),localize(node('h2'),'myProducts'));for(const p of rows){const details=node('details',undefined,'panel');details.append(node('summary',p.title+' · '+money(p.price)+' · '+p.stock),productForm(p));target.append(details);}target.append(localize(node('h2'),'shopOrders'));await orders(target,'seller');}
 async function adminView(target){const valid=viewGuard();root.append(localize(node('h1'),'adminHeading'));const rows=await db('bz_shops?select=*&order=created_at.desc&limit=1000');if(!valid()||!admin)return;target.append(localize(node('h2'),'sellers'));for(const s of rows)target.append(add(node('article',undefined,'panel'),node('h3',s.name),node('p',s.description),localize(node('p'),s.approved?'approved':'notApproved'),localize(btn('',async()=>{await rpc('bz_approve',{p_shop:s.id,p_approved:!s.approved});await show('admin');}),s.approved?'revokeApproval':'approve')));target.append(localize(node('h2'),'allOrders'));await orders(target,'admin');}
-async function show(v,cartDrafts){if(syncCheckoutOwner())cartDrafts=undefined;resetStaleRoles();view=v;++generation;const valid=viewGuard();root.replaceChildren();const target=node('div');root.append(target);if(!configured){heading('Bozorcha · Open Source');root.append(localize(node('p',undefined,'muted'),'configuration'));return;}if(['seller','orders','admin'].includes(v)&&!uid()){account();return;}if(v==='admin'&&!admin){root.append(localize(node('h1'),'forbidden'));return;}try{if(v==='catalog')await catalog(target);else if(v==='cart')cartView(cartDrafts);else if(v==='account')account();else if(v==='seller')await seller(target);else if(v==='admin')await adminView(target);else if(v==='orders'){root.append(localize(node('h1'),'myPurchases'));await orders(target,'buyer');}return valid();}catch(e){if(valid())msg(e.message,true);return false;}}
+async function show(v,cartDrafts){if(syncCheckoutOwner())cartDrafts=undefined;resetStaleRoles();view=v;++generation;const valid=viewGuard();receiptPanel=null;root.replaceChildren();const target=node('div');root.append(target);if(!configured){heading('Bozorcha · Open Source');root.append(localize(node('p',undefined,'muted'),'configuration'));return;}if(['seller','orders','admin'].includes(v)&&!uid()){account();return;}if(v==='admin'&&!admin){root.append(localize(node('h1'),'forbidden'));return;}try{if(v==='catalog')await catalog(target);else if(v==='cart'){cartView(cartDrafts);renderAcceptedReceipts();}else if(v==='account')account();else if(v==='seller')await seller(target);else if(v==='admin')await adminView(target);else if(v==='orders'){root.append(localize(node('h1'),'myPurchases'));await orders(target,'buyer');}return valid();}catch(e){if(valid())msg(e.message,true);return false;}}
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>run(()=>show(b.dataset.view),b);
 document.querySelector('.brand').onclick=e=>{e.preventDefault();run(()=>show('catalog'))};
 nav();run(async()=>{if(configured)await identity();await show('catalog');});

@@ -201,3 +201,38 @@ test('same seller remains locked across navigation; explicit unknown retry, othe
   await pending[1].respond(200,receipt);await a.waitFor({state:'detached'});assert.deepEqual(await vals(b),['New B name','New B phone','New B address']);assert.equal(await page.locator('#notice').textContent(),'Order accepted: '+receipt);assert(await fit());assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  }
 });
+
+const sessionReceiptIds={s1:'00000000-0000-4000-8000-0000000000a1',s2:'00000000-0000-4000-8000-0000000000b2'};
+test('native receipt continuity, explicit retry, copyable exact references, narrow screen, no additional live region',async t=>{
+ const origin='http://127.0.0.1:3102';
+ for(const first of ['s1','s2']){
+  const second=first==='s1'?'s2':'s1',ctx=await browser.newContext({viewport:{width:320,height:844},serviceWorkers:'block'});
+  t.after(()=>ctx.close());await ctx.addInitScript(({origin})=>sessionStorage.setItem('bozorcha.session.'+origin,JSON.stringify({user:{id:'fixture-only'},expires_at:Date.now()/1000+3600,access_token:'fixture-only'})),{origin});
+  const shops=[{id:'s1',name:'A',approved:true},{id:'s2',name:'B',approved:true}],products=[{id:'p1',shop_id:'s1',title:'Чой',description:'Tea fixture',category:'Drink',price:1,stock:4,active:true},{id:'p2',shop_id:'s2',title:'Нон',description:'Bread fixture',category:'Food',price:2,stock:5,active:true}];
+  const pending=[],calls=[],unexpected=[],errors=[];
+  await ctx.route('**/*',async r=>{const q=r.request(),u=new URL(q.url());if(u.origin!==origin){unexpected.push(u.href);return r.abort()}
+   if(u.pathname==='/config.js')return r.fulfill({body:"export const config={url:"+JSON.stringify(origin)+",key:'sb_publishable_fixture'};",contentType:'text/javascript'});
+   if(files.has(u.pathname))return r.fulfill({path:join(root,u.pathname)});if(u.pathname==='/favicon.ico')return r.fulfill({status:204});calls.push([q.method(),u.pathname+u.search]);
+   if(q.method()==='POST'&&u.pathname==='/rest/v1/rpc/bz_is_admin')return r.fulfill({json:false});
+   if(q.method()==='GET'&&u.pathname==='/rest/v1/bz_shops')return r.fulfill({json:u.searchParams.has('owner_id')?[]:shops});
+   if(q.method()==='GET'&&u.pathname==='/rest/v1/bz_products')return r.fulfill({json:products});
+   if(u.pathname==='/rest/v1/rpc/bz_checkout'&&q.method()==='POST')return new Promise(resolve=>pending.push({body:q.postDataJSON(),async respond(status,json){await r.fulfill({status,json});resolve()}}));
+   unexpected.push(q.method()+' '+u.pathname);return r.abort();
+  });
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/index.html');await page.waitForFunction(()=>document.querySelectorAll('.product').length===2);await page.selectOption('#language','en');
+  for(const title of ['Чой','Нон'])await page.locator('.product').filter({hasText:title}).getByRole('button',{name:'Add to cart'}).click();
+  await page.locator('[data-view=cart]').click();const form=k=>page.locator('form[data-cart-shop="'+k+'"]'),vals=f=>Promise.all(['name','phone','address'].map(k=>f.locator('[name="'+k+'"]').inputValue()));
+  for(const k of ['s1','s2'])for(const n of ['name','phone','address'])await form(k).locator('[name="'+n+'"]').fill(k+' '+n+' fixture');
+  await form('s1').getByRole('button',{name:'Place order'}).click();await form('s2').getByRole('button',{name:'Place order'}).click();for(let i=0;i<100&&pending.length<2;i++)await new Promise(r=>setTimeout(r,20));assert.equal(pending.length,2);
+  const a=pending.find(p=>p.body.p_shop===first),b=pending.find(p=>p.body.p_shop===second),before=await vals(form(second));
+  await a.respond(200,sessionReceiptIds[first]);const region=page.getByRole('region',{name:'Orders accepted in this session'});await region.waitFor();assert.equal(await region.locator('textarea').inputValue(),sessionReceiptIds[first]);assert.equal(await region.locator('[role=status]').count(),0);
+  await b.respond(503,{message:'Synthetic unknown'});await form(second).getByRole('button',{name:'Retry same request'}).waitFor();assert.equal(await region.locator('textarea').inputValue(),sessionReceiptIds[first]);assert.deepEqual(await vals(form(second)),before);
+  const priorCalls=calls.length,langNames={tg:'Фармоишҳои қабулшуда дар ин ҷаласа',ru:'Заказы, принятые в этом сеансе',en:'Orders accepted in this session'};
+  for(const lang of ['tg','ru','en']){await page.selectOption('#language',lang);const r=page.getByRole('region',{name:langNames[lang]});assert.equal(await r.locator('textarea').inputValue(),sessionReceiptIds[first]);assert.equal(await r.locator('textarea').evaluate(e=>e===document.activeElement),false);for(const width of [320,1024]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}}
+  assert.equal(calls.length,priorCalls);await form(second).getByRole('button',{name:'Retry same request'}).click();for(let i=0;i<100&&pending.length<3;i++)await new Promise(r=>setTimeout(r,20));assert.equal(pending.length,3);assert.deepEqual(pending[2].body,b.body);
+  await pending[2].respond(200,sessionReceiptIds[second]);await region.locator('textarea').nth(1).waitFor();assert.equal(await page.locator('#view form').count(),0);assert.deepEqual(await region.locator('textarea').evaluateAll(xs=>xs.map(e=>e.value)),[sessionReceiptIds[first],sessionReceiptIds[second]]);
+  const beforeKeyboard=calls.length;const refs=region.getByRole('textbox',{name:'Full order reference',exact:true});assert.equal(await refs.count(),2);await refs.nth(0).focus();for(let i=0;i<2;i++){const ref=refs.nth(i);if(i)await page.keyboard.press('Tab');assert.equal(await ref.evaluate(e=>e===document.activeElement),true);await page.keyboard.press('Control+a');assert.equal(await ref.evaluate(e=>e.value.slice(e.selectionStart,e.selectionEnd)),[sessionReceiptIds[first],sessionReceiptIds[second]][i]);assert.equal(await ref.evaluate(e=>e.readOnly&&e.dir==='ltr'),true);await page.keyboard.type('x');assert.equal(await ref.inputValue(),[sessionReceiptIds[first],sessionReceiptIds[second]][i]);}assert.equal(calls.length,beforeKeyboard);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.locator('[data-view=account]').click();await page.locator('[data-view=cart]').click();assert.equal(await region.locator('textarea').count(),2);
+  await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.product').length===2);await page.locator('[data-view=cart]').click();assert.equal(await region.count(),0);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+ }
+});
