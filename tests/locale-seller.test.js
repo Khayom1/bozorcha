@@ -85,7 +85,7 @@ test('45 mode/status/locale scenarios retain canonical finite action sets and ne
 });
 test('translation key parity and strict fallback',()=>{
  const keys=Object.keys(dictionary.en).sort();
- assert.equal(keys.length,95);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());assert.deepEqual(keys,Object.keys(dictionary.ru).sort());
+ assert.equal(keys.length,96);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());assert.deepEqual(keys,Object.keys(dictionary.ru).sort());
  for(const k of keys)for(const lang of ['tg','ru']){assert(dictionary.en[k].trim()&&dictionary[lang][k].trim());assert.deepEqual((dictionary.en[k].match(/\{\w+\}/g)||[]).sort(),(dictionary[lang][k].match(/\{\w+\}/g)||[]).sort());}
  for(const invalid of [null,undefined,[],['en'],{},'EN','constructor','__proto__','RU',['ru']])assert.equal(resolveLocale(invalid),'tg');
  assert.equal(resolveLocale('ru'),'ru');assert.match(fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),/<select[^>]*id="language"[^>]*hidden|<select[^>]*hidden[^>]*id="language"/);
