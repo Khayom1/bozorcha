@@ -11,14 +11,14 @@ const products=[{id:'p1',shop_id:'s1',title:'Чой',price:.10,stock:5},{id:'p2'
 function harness({saved=null,fail=false,configured=true}={}){
  const nodes=new Map(),calls=[],writes=[];let attempt=0;
  function element(tag){
-  let lead={nodeValue:''};return {tag,children:[],attributes:{},value:'',style:{},get firstChild(){return lead},get textContent(){return lead.nodeValue+this.children.map(x=>x.textContent).join('')},set textContent(v){lead.nodeValue=String(v);this.children=[]},append(...els){this.children.push(...els)},replaceChildren(...els){this.children=els},setAttribute(k,v){this.attributes[k]=v},isConnected:true,disabled:false};
+  let lead={nodeValue:''};const e={tag,children:[],attributes:{},dataset:{},value:'',style:{},focus(){},querySelectorAll(s){return walk(this).filter(n=>s==='form[data-cart-shop]'?n.tag==='form'&&n.dataset.cartShop!==undefined:s==='button[data-cart-action]'?n.tag==='button'&&n.dataset.cartAction!==undefined:false)},get firstChild(){return lead},get textContent(){return lead.nodeValue+this.children.map(x=>x.textContent).join('')},set textContent(v){lead.nodeValue=String(v);this.children=[]},append(...els){this.children.push(...els)},replaceChildren(...els){this.children=els},setAttribute(k,v){this.attributes[k]=v},isConnected:true,disabled:false};e.elements={namedItem:k=>walk(e).find(n=>n.name===k)};return e;
  }
  const get=s=>{if(!nodes.has(s))nodes.set(s,element(s));return nodes.get(s)};
  const walk=n=>[n,...n.children.flatMap(walk)];
  const document={documentElement:{lang:'tg'},querySelector:get,createElement:element,querySelectorAll(s){assert.equal(s,'[data-i18n]');return [...nodes.values()].flatMap(walk).filter(e=>Object.hasOwn(e.attributes,'data-i18n'))}};
- const c=vm.createContext({document,renderCatalog,resolveLocale,text,transitions,groupCart,money,configured,localStorage:{getItem(k){assert.equal(k,'bozorcha.locale');if(fail)throw Error('storage unavailable');return saved},setItem(k,v){assert.equal(k,'bozorcha.locale');if(fail)throw Error('storage unavailable');writes.push([k,v]);}},current:()=>({user:{id:'buyer-fixture',email:'buyer@example.invalid'}}),db:async q=>{calls.push(['db',q]);return q.startsWith('bz_orders?')?[{id:'order-a-123456',status:'pending',total:.2,created_at:'2026-12-25T12:00:00Z',customer_name:'Synthetic',phone:'000',address:'Fixture',bz_order_items:[]}]:[]},rpc:async (name,body)=>{calls.push(['rpc',name,JSON.parse(JSON.stringify(body))]);if(name==='bz_checkout'&&++attempt===1)throw Error('synthetic transport');return 'order-test'},crypto:{randomUUID:()=> 'synthetic-request-id'},FormData:class{constructor(form){this.fields=new Map(walk(form).filter(n=>n.name).map(n=>[n.name,n.value]))}get(k){return this.fields.get(k)}},login(){},signup(){},logout(){}});
+ const c=vm.createContext({document,renderCatalog,resolveLocale,text,transitions,groupCart,money,configured,authGeneration:()=>0,localStorage:{getItem(k){assert.equal(k,'bozorcha.locale');if(fail)throw Error('storage unavailable');return saved},setItem(k,v){assert.equal(k,'bozorcha.locale');if(fail)throw Error('storage unavailable');writes.push([k,v]);}},current:()=>({user:{id:'buyer-fixture',email:'buyer@example.invalid'}}),db:async q=>{calls.push(['db',q]);return q.startsWith('bz_orders?')?[{id:'order-a-123456',status:'pending',total:.2,created_at:'2026-12-25T12:00:00Z',customer_name:'Synthetic',phone:'000',address:'Fixture',bz_order_items:[]}]:[]},rpc:async (name,body)=>{calls.push(['rpc',name,JSON.parse(JSON.stringify(body))]);if(name==='bz_checkout'&&++attempt===1)throw Error('synthetic transport');return '00000000-0000-4000-8000-000000000091'},crypto:{randomUUID:()=> 'synthetic-request-id'},FormData:class{constructor(form){this.fields=new Map(walk(form).filter(n=>n.name).map(n=>[n.name,n.value]))}get(k){return this.fields.get(k)}},login(){},signup(){},logout(){}});
  vm.runInContext(app,c);c.nav();vm.runInContext("shops=[{id:'s1',name:'Дӯкони аввал'},{id:'s2',name:'Дӯкони дуюм'}]",c);
- c.change(products[0],2);c.change(products[1],1);c.cartView();
+ c.change(products[0],2);c.change(products[1],1);vm.runInContext("view='cart'",c);c.cartView();
  return {c,get,calls,walk,writes};
 }
 
@@ -26,18 +26,20 @@ test('failed transport retries exact request across locale switches and preserve
  const h=harness(),root=h.get('#view'),forms=h.walk(root).filter(n=>n.tag==='form'),fields=forms.map(f=>h.walk(f).filter(n=>n.name));
  for(const [i,list] of fields.entries())for(const f of list)f.value=f.name+' fixture '+i;
  const expected=fields.map(list=>list.map(f=>[f.name,f.value]));
+ const liveFields=()=>h.walk(root).filter(n=>n.tag==='form').map(f=>h.walk(f).filter(n=>n.name).map(f=>[f.name,f.value]));
  h.c.setLocale('en');forms[0].onsubmit({preventDefault(){}});await new Promise(r=>setTimeout(r,0));
- assert.equal(h.get('#notice').textContent,'synthetic transport');
+ assert.equal(h.get('#notice').textContent,text('en','checkoutUnknown'));
  assert.equal(h.get('#count').textContent,'3');
  assert.equal(vm.runInContext("requests.get('s1')",h.c),'synthetic-request-id');
  assert.equal(vm.runInContext("cart.get('p1').quantity",h.c),2);
- for(const lang of ['tg','ru','en']){h.c.setLocale(lang);assert.deepEqual(fields.map(list=>list.map(f=>[f.name,f.value])),expected);}
+ for(const lang of ['tg','ru','en']){h.c.setLocale(lang);assert.deepEqual(liveFields(),expected);}
  assert.equal(h.calls.length,1);
- forms[0].onsubmit({preventDefault(){}});await new Promise(r=>setTimeout(r,0));
+ const retryForm=h.walk(root).find(n=>n.tag==='form'&&n.dataset.cartShop==='s1');assert(h.walk(retryForm).some(n=>n.tag==='button'&&n.textContent===text('en','checkoutRetry')));retryForm.onsubmit({preventDefault(){}});await new Promise(r=>setTimeout(r,0));
  const checkout=h.calls.filter(x=>x[1]==='bz_checkout');
  assert.equal(checkout.length,2);assert.deepEqual(checkout[0],checkout[1]);
  assert.equal(h.get('#count').textContent,'1');assert.equal(vm.runInContext("cart.get('p2').quantity",h.c),1);
  assert.equal(vm.runInContext("requests.has('s1')",h.c),false);
+ assert.deepEqual(liveFields(),[expected[1]]);await h.c.show('orders');
  const cancel=h.walk(root).find(x=>x.tag==='button'&&x.textContent==='Cancel');
  assert(cancel);h.c.setLocale('tg');assert.notEqual(cancel.textContent,'Cancel');
  assert.equal(h.calls.filter(x=>x[1]==='bz_change_status').length,0);

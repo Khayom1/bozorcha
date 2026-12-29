@@ -20,7 +20,7 @@ function harness(approved=true,active=true,stock=0,status='pending'){
  const get=s=>{if(!nodes.has(s))nodes.set(s,element(s));return nodes.get(s)};
  const walk=n=>[n,...n.children.flatMap(walk)];
  const document={documentElement:{lang:'tg'},querySelector:get,createElement:element,querySelectorAll(s){assert.equal(s,'[data-i18n]');return [...nodes.values()].flatMap(walk).filter(e=>Object.hasOwn(e.attributes,'data-i18n'))}};
- const c=vm.createContext({document,renderCatalog,resolveLocale,text,transitions,groupCart,money,configured:true,current:()=>({user:{id:'buyer-fixture',email:'buyer@example.invalid'}}),db:async (q,options)=>{calls.push(['db',q,options&&JSON.parse(JSON.stringify(options))]);if(options)throw Error('unexpected write');if(q.startsWith('bz_products?'))return [pr];if(q.startsWith('bz_shops?'))return [s,waiting];if(q.startsWith('bz_orders?'))return [o];return []},rpc:async (name,body)=>{calls.push(['rpc',name,JSON.parse(JSON.stringify(body))]);return 'order-test'},crypto:{randomUUID:()=> 'synthetic-request-id'},FormData:class{constructor(form){this.fields=new Map(walk(form).filter(n=>n.name&&(n.type!=='checkbox'||n.checked)).map(n=>[n.name,n.type==='checkbox'?'on':String(n.value)]))}get(k){return this.fields.get(k)}has(k){return this.fields.has(k)}[Symbol.iterator](){return this.fields[Symbol.iterator]()}},login(){},signup(){},logout(){},fixtureShop:s});
+ const c=vm.createContext({document,renderCatalog,resolveLocale,text,transitions,groupCart,money,configured:true,authGeneration:()=>0,current:()=>({user:{id:'buyer-fixture',email:'buyer@example.invalid'}}),db:async (q,options)=>{calls.push(['db',q,options&&JSON.parse(JSON.stringify(options))]);if(options)throw Error('unexpected write');if(q.startsWith('bz_products?'))return [pr];if(q.startsWith('bz_shops?'))return [s,waiting];if(q.startsWith('bz_orders?'))return [o];return []},rpc:async (name,body)=>{calls.push(['rpc',name,JSON.parse(JSON.stringify(body))]);return 'order-test'},crypto:{randomUUID:()=> 'synthetic-request-id'},FormData:class{constructor(form){this.fields=new Map(walk(form).filter(n=>n.name&&(n.type!=='checkbox'||n.checked)).map(n=>[n.name,n.type==='checkbox'?'on':String(n.value)]))}get(k){return this.fields.get(k)}has(k){return this.fields.has(k)}[Symbol.iterator](){return this.fields[Symbol.iterator]()}},login(){},signup(){},logout(){},fixtureShop:s});
  vm.runInContext(app,c);c.nav();vm.runInContext("shop=fixtureShop;admin=true",c);
  return {c,get,calls,walk};
 }
@@ -85,7 +85,7 @@ test('45 mode/status/locale scenarios retain canonical finite action sets and ne
 });
 test('translation key parity and strict fallback',()=>{
  const keys=Object.keys(dictionary.en).sort();
- assert.equal(keys.length,87);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());assert.deepEqual(keys,Object.keys(dictionary.ru).sort());
+ assert.equal(keys.length,95);assert.deepEqual(keys,Object.keys(dictionary.tg).sort());assert.deepEqual(keys,Object.keys(dictionary.ru).sort());
  for(const k of keys)for(const lang of ['tg','ru']){assert(dictionary.en[k].trim()&&dictionary[lang][k].trim());assert.deepEqual((dictionary.en[k].match(/\{\w+\}/g)||[]).sort(),(dictionary[lang][k].match(/\{\w+\}/g)||[]).sort());}
  for(const invalid of [null,undefined,[],['en'],{},'EN','constructor','__proto__','RU',['ru']])assert.equal(resolveLocale(invalid),'tg');
  assert.equal(resolveLocale('ru'),'ru');assert.match(fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),/<select[^>]*id="language"[^>]*hidden|<select[^>]*hidden[^>]*id="language"/);

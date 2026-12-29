@@ -29,7 +29,7 @@ async function platform(t,configured,{cappedShops=false,orderRows=[]}={}){
   if(url.pathname==='/rest/v1/bz_orders'&&req.method()==='GET')return route.fulfill({json:orderRows});
   if(url.pathname==='/rest/v1/rpc/bz_checkout'&&req.method()==='POST'){
    orders.push(req.postDataJSON());
-   return orders.length===1?route.fulfill({status:503,json:{message:'Synthetic transport failure'}}):route.fulfill({json:'fixture-order-id'});
+   return orders.length===1?route.fulfill({status:503,json:{message:'Synthetic transport failure'}}):route.fulfill({json:'00000000-0000-4000-8000-000000000091'});
   }
   return route.abort();
  });
@@ -98,13 +98,13 @@ test('synthetic two-seller checkout: accessible quantity names, locale changes, 
   assert.equal(await page.getByRole('button',{name:quantityNames[lang],exact:true}).textContent(),'+');
  }
  await forms.nth(0).getByRole('button',{name:'Place order'}).click();
- await page.getByText('Synthetic transport failure',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('#notice').textContent==='The order outcome is unknown. Retry only this same request or check your order history.');
  assert.equal(orders.length,1);assert.equal(await page.locator('#count').textContent(),'3');
  assert.deepEqual(await values(),before);
  const afterFailure=calls.length;await language.selectOption('tg');await language.selectOption('ru');await language.selectOption('en');
  assert.deepEqual(await values(),before);assert.equal(calls.length,afterFailure);assert.equal(orders.length,1);
- await forms.nth(0).getByRole('button',{name:'Place order'}).click();
- await page.getByText('Order accepted: fixture-order-id',{exact:true}).waitFor();
+ await forms.nth(0).getByRole('button',{name:'Retry same request'}).click();
+ await page.getByText('Order accepted: 00000000-0000-4000-8000-000000000091',{exact:true}).waitFor();
  assert.equal(orders.length,2);assert.deepEqual(orders[1],orders[0]);
  assert.equal(orders[0].p_shop,'s1');assert.deepEqual(orders[0].p_items,[{id:'p1',quantity:2}]);
  assert.equal(orders[0].p_name,before[0][0]);assert.equal(orders[0].p_phone,before[0][1]);assert.equal(orders[0].p_address,before[0][2]);assert(orders[0].p_request);
@@ -159,4 +159,45 @@ test('same-prefix orders disclose exact selectable IDs in three languages withou
   assert.deepEqual(await fields.evaluateAll(els=>els.map(e=>e.value)),ids);
  }
  assert.equal(calls.length,count);assert.deepEqual(orders,[]);assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);
+});
+
+test('same seller remains locked across navigation; explicit unknown retry, other seller controls and acceptance at 320/1024',async t=>{
+ const receipt='00000000-0000-4000-8000-000000000091';
+ for(const width of [320,1024]){
+  const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});t.after(()=>ctx.close());
+  await ctx.addInitScript(({origin})=>{sessionStorage.setItem('bozorcha.session.'+origin,JSON.stringify({user:{id:'fixture-buyer'},expires_at:Date.now()/1000+3600,access_token:'fixture-only'}))},{origin});
+  const shops=[{id:'s1',name:'A',approved:true},{id:'s2',name:'B',approved:true}],products=[{id:'p1',shop_id:'s1',title:'Чой',description:'Tea fixture',category:'Drinks',price:1,stock:4,active:true},{id:'p2',shop_id:'s2',title:'Нон',description:'Bread fixture',category:'Food',price:2,stock:5,active:true}];
+  const pending=[],unexpected=[],errors=[];
+  await ctx.route('**/*',async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.origin!==origin){unexpected.push(url.href);return route.abort()}
+   if(url.pathname==='/config.js')return route.fulfill({body:"export const config={url:"+JSON.stringify(origin)+",key:'sb_publishable_fixture'};",contentType:'text/javascript'});
+   if(files.has(url.pathname))return route.fulfill({path:join(root,url.pathname)});
+   if(url.pathname==='/favicon.ico')return route.fulfill({status:204});
+   if(url.pathname==='/rest/v1/rpc/bz_is_admin')return route.fulfill({json:false});
+   if(url.pathname==='/rest/v1/bz_shops')return route.fulfill({json:url.searchParams.has('owner_id')?[]:shops});
+   if(url.pathname==='/rest/v1/bz_products')return route.fulfill({json:products});
+   if(url.pathname==='/rest/v1/bz_orders')return route.fulfill({json:[]});
+   if(url.pathname==='/rest/v1/rpc/bz_checkout'&&req.method()==='POST')return new Promise(resolve=>pending.push({body:req.postDataJSON(),async respond(status,data){await route.fulfill({status,json:data});resolve()}}));
+   unexpected.push(url.href);return route.abort();
+  });
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/index.html');await page.waitForFunction(()=>document.querySelectorAll('.product').length===2);await page.selectOption('#language','en');
+  const fit=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
+  for(const title of ['Чой','Нон'])await page.locator('.product').filter({hasText:title}).getByRole('button',{name:'Add to cart'}).click();
+  await page.locator('[data-view=cart]').click();
+  const a=page.locator('form[data-cart-shop="s1"]'),b=page.locator('form[data-cart-shop="s2"]');
+  async function fill(f,tag){for(const k of ['name','phone','address'])await f.locator('[name="'+k+'"]').fill(tag+' '+k)}
+  const vals=f=>Promise.all(['name','phone','address'].map(k=>f.locator('[name="'+k+'"]').inputValue()));
+  await fill(a,'A');await fill(b,'B');const bBefore=await vals(b);
+  await a.getByRole('button',{name:'Place order'}).click();await page.waitForFunction(()=>document.querySelector('form[data-cart-shop="s1"] button[type="submit"]').disabled);
+  await page.waitForFunction(()=>document.querySelector('form[data-cart-shop="s1"] button[type="submit"]').disabled);await page.waitForTimeout(100);assert.equal(pending.length,1);const body=pending[0].body;
+  assert(await a.locator('[name=name]').isDisabled());assert(await page.getByRole('button',{name:'Increase quantity of Чой'}).isDisabled());
+  await page.getByRole('button',{name:'Increase quantity of Нон'}).click();assert.deepEqual(await vals(b),bBefore);assert(await fit());
+  await page.locator('[data-view=account]').click();await page.locator('[data-view=cart]').click();assert(await a.locator('button[type=submit]').isDisabled());assert.deepEqual(await vals(a),['A name','A phone','A address']);
+  await pending[0].respond(503,{message:'Ordinary synthetic failure'});
+  await a.getByRole('button',{name:'Retry same request'}).waitFor();assert(await a.getByRole('button',{name:'Retry same request'}).isEnabled());
+  for(const lang of ['tg','ru','en']){await page.selectOption('#language',lang);assert(await fit());assert.deepEqual(await vals(a),['A name','A phone','A address'])}
+  await fill(b,'New B');await a.getByRole('button',{name:'Retry same request'}).click();await page.waitForTimeout(100);assert.equal(pending.length,2);assert.deepEqual(pending[1].body,body);
+  await pending[1].respond(200,receipt);await a.waitFor({state:'detached'});assert.deepEqual(await vals(b),['New B name','New B phone','New B address']);assert.equal(await page.locator('#notice').textContent(),'Order accepted: '+receipt);assert(await fit());assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+ }
 });
