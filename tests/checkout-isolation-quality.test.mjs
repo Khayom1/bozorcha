@@ -75,3 +75,27 @@ test('explicit retries after HTTP 503 and malformed acknowledgement retain exact
  A.equal(h.rpcCalls.length,3);A.deepEqual(h.state().cart,[['q',1]]);A.deepEqual(h.values('b'),b);A.equal(h.state().attempts.length,0);
  A(h.notice.textContent.includes(id));A.equal(h.calls(),0);
 });
+
+const ids={a:'00000000-0000-4000-8000-0000000000a1',b:'00000000-0000-4000-8000-0000000000b2'};
+const panel=h=>h.walk(h.root).find(e=>e.tag==='section'&&e.attributes['aria-label']===text(h.env.resolveLocale(vm.runInContext('locale',h.env)),'acceptedThisSession'));
+const refs=h=>h.walk(h.root).filter(x=>x.tag==='textarea'&&x.readOnly).map(x=>x.value);
+test('both completion orders: accepted ID persists through unknown, exact retry, empty cart, three language switches',async()=>{
+ for(const first of ['a','b']){
+  const second=first==='a'?'b':'a',h=create();await h.start();
+  h.submit('a');await tick();h.submit('b');await tick();const at={a:0,b:1};
+  h.rpcCalls[at[first]].resolve(ids[first]);await tick();
+  A.deepEqual(refs(h),[ids[first]]);const other=h.values(second);
+  h.rpcCalls[at[second]].reject(Error('synthetic transport'));await tick();A.deepEqual(refs(h),[ids[first]]);A.deepEqual(h.values(second),other);A(h.form(second).textContent.includes(text('tg','checkoutUnknown')));
+  for(const lang of ['en','ru','tg']){h.env.setLocale(lang);const region=panel(h);A(region);A.equal(h.walk(region).filter(x=>x.attributes.role==='status').length,0);const ref=h.walk(region).find(e=>e.tag==='textarea');A.equal(ref.value,ids[first]);A.equal(ref.dir,'ltr');A.equal(ref.attributes['aria-label'],text(lang,'fullOrderReference'));A.deepEqual(h.values(second),other)}
+  const orig=h.rpcCalls[at[second]].payload;h.submit(second);await tick();A.deepEqual(h.rpcCalls[2].payload,orig);h.rpcCalls[2].resolve(ids[second]);await tick();A.deepEqual(h.state().cart,[]);A.deepEqual(refs(h),[ids[first],ids[second]]);A.equal(h.focus(),null);A.equal(h.calls(),0);
+ }
+});
+test('UID changes, same UID epoch, and stale old response hide existing receipt and global notice',async()=>{
+ for(const owner of ['buyer-a','buyer-b',null]){
+  const h=create();await h.start();h.submit('a');await tick();h.rpcCalls[0].resolve(ids.a);await tick();A.deepEqual(refs(h),[ids.a]);
+  h.submit('b');await tick();const detached=panel(h);h.owner(owner);
+  // A stale async completion observes the new generation and clears visible receipt.
+  h.rpcCalls[1].resolve(ids.b);await tick();A.equal(detached.hidden,true);A.deepEqual(detached.children,[]);A.deepEqual(refs(h),[]);A(!h.notice.textContent.includes(ids.a));A(!h.notice.textContent.includes(ids.b));
+  await h.env.show('cart');A.deepEqual(refs(h),[]);A.equal(h.calls(),0);A.deepEqual(JSON.parse(vm.runInContext('JSON.stringify([...acceptedReceipts.values()])',h.env)),[]);
+ }
+});

@@ -35,7 +35,7 @@ test('actual binding localizes warning and retry across three languages; repeate
   h.setFail('');h.button().onclick();await new Promise(r=>setImmediate(r));A.equal(h.writes().length,1);A.equal(h.get('#notice').textContent,text('ru','productSaved'));A(!h.button());
   A.deepEqual(h.writes()[0],['bz_products?id=eq.p1',{method:'PATCH',body:{title:'Tea',description:'leaf',category:'grocery',price:2,stock:4,active:true},prefer:'return=minimal'}]);
  }
- for(const lang of ['tg','en','ru']){const {productRefreshFailed,retrySellerRefresh,checkoutPending,checkoutUnknown,checkoutRetry,checkoutEditLocked,checkoutReconcile,cartQuantityChanged,...old}=dictionary[lang];A.equal(Object.keys(old).length,87);A(productRefreshFailed&&retrySellerRefresh)}
+ for(const lang of ['tg','en','ru']){const {productRefreshFailed,retrySellerRefresh,checkoutPending,checkoutUnknown,checkoutRetry,checkoutEditLocked,checkoutReconcile,cartQuantityChanged,...old}=dictionary[lang];A.equal(Object.keys(old).length,88);A(productRefreshFailed&&retrySellerRefresh)}
 });
 test('originating save or retry cannot refresh after navigation/account change before response',async()=>{
  for(const mode of ['navigation','account']){
